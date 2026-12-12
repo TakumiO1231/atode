@@ -9,6 +9,7 @@ import {
   Settings2,
   UsersRound,
   CalendarPlus,
+  ShieldCheck,
 } from "lucide-react";
 import {
   db,
@@ -25,6 +26,7 @@ const yen = (number: number) => "¥" + number.toLocaleString("ja-JP");
 const icons: Record<string, typeof ReceiptText> = {
   event_created: CalendarPlus,
   member_joined: UsersRound,
+  member_recovered: ShieldCheck,
   round_created: CalendarPlus,
   groups_changed: Settings2,
   event_closed: LockKeyhole,
@@ -189,12 +191,11 @@ export function EventHistory({
 }
 
 export function BillDetails({
-  event,
   bill,
   round,
   onClose,
   stale,
-}: EditorProps & { bill: Bill; round: Round }) {
+}: Omit<EditorProps, "event"> & { bill: Bill; round: Round }) {
   const mode = { floor: "切り捨て", nearest: "四捨五入", ceil: "切り上げ" }[
     bill.rounding_mode
   ];

@@ -399,8 +399,21 @@ export type Database = {
           title: string
         }[]
       }
+      issue_recovery_code: {
+        Args: { p_event: string; p_generation: number }
+        Returns: string
+      }
       join_event: { Args: { p_code: string; p_name: string }; Returns: string }
       my_member_id: { Args: { p_event: string }; Returns: string }
+      my_recovery_generation: { Args: { p_event: string }; Returns: number }
+      recover_member: {
+        Args: { p_invite: string; p_secret: string }
+        Returns: {
+          event_id: string
+          limited: boolean
+          replacement_code: string
+        }[]
+      }
       save_expense: {
         Args: {
           p_bill: Json

@@ -5,6 +5,7 @@ import {
   Check,
   ChevronRight,
   History,
+  KeyRound,
   LockKeyhole,
   LockKeyholeOpen,
   Plus,
@@ -27,6 +28,7 @@ import {
 } from "@/lib/events";
 import { Busy, Problem } from "./shell";
 import { EventHistory, StatusForm, BillDetails } from "./event-activity";
+import { RecoverySheet } from "./recovery";
 import { historyTime } from "@/lib/history";
 import { Settlement } from "./settlement";
 import { BillForm } from "./bill-form";
@@ -35,6 +37,7 @@ import { RoundForm, GroupForm } from "./ledger-sheet";
 type Editor = { event: EventDetails } & (
   | { kind: "bill"; round: Round; bill?: Bill }
   | { kind: "history" }
+  | { kind: "recovery" }
   | { kind: "status" }
   | { kind: "receipt"; round: Round; bill: Bill }
   | { kind: "groups" }
@@ -136,7 +139,7 @@ function InviteButtons({ event }: { event: EventDetails }) {
       )}
       <p className="hint">
         {event.closed_at
-          ? "終了中は参加済みのブラウザから開けます。再開すると、このリンクから新規参加もできます。"
+          ? "参加済みの方はこのリンクで閲覧・復旧できます。再開すると新規参加もできるので、参加者だけに送ってください。"
           : "リンクを知っている人が参加できます。参加者だけに送ってください。"}
       </p>
     </>
@@ -198,10 +201,12 @@ export function EventView({ id }: { id: string }) {
     void refresh();
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onFocus);
+    window.addEventListener("pageshow", onFocus);
     return () => {
       alive = false;
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onFocus);
+      window.removeEventListener("pageshow", onFocus);
       if (channel) void db().removeChannel(channel);
     };
   }, [id, attempt]);
@@ -269,6 +274,14 @@ export function EventView({ id }: { id: string }) {
         >
           <History size={17} />
           変更履歴
+        </button>
+        <button
+          type="button"
+          disabled={!!error}
+          onClick={() => setEditor({ kind: "recovery", event })}
+        >
+          <KeyRound size={16} />
+          復旧コード
         </button>
         <button
           type="button"
@@ -400,12 +413,14 @@ export function EventView({ id }: { id: string }) {
       {editor?.kind === "history" && (
         <EventHistory event={event} onClose={onClose} />
       )}
+      {editor?.kind === "recovery" && (
+        <RecoverySheet id={event.id} onDismiss={() => onClose(false)} />
+      )}
       {editor?.kind === "status" && (
         <StatusForm event={editor.event} onClose={onClose} stale={stale} />
       )}
       {editor?.kind === "receipt" && (
         <BillDetails
-          event={editor.event}
           onClose={onClose}
           stale={stale}
           round={editor.round}

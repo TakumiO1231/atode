@@ -2,6 +2,7 @@ import { createBrowserClient } from "./supabase/client";
 import type { Allocation, RoundingMode } from "./calculation/allocation";
 import type { Unit } from "./calculation/types";
 import { uuid } from "./uuid";
+import { displayRecoveryCode, normalizeRecoveryCode } from "./recovery";
 import type { EventSnapshot } from "./supabase/event-snapshot";
 
 let browser: ReturnType<typeof createBrowserClient> | undefined;
@@ -19,6 +20,10 @@ export function explain(reason: unknown) {
 function handleError(error: { message: string; code?: string } | null) {
   if (!error) return;
   switch (error.message) {
+    case "code_changed":
+      throw new EventError(
+        "別の画面で復旧コードが更新されました。いったん閉じて、もう一度確認してください。",
+      );
     case "event_changed":
       throw new EventError(
         "ほかの人が更新しました。最新の内容を確認してから、もう一度入力してください。",
@@ -119,11 +124,62 @@ export async function checkInvite(code: string) {
     throw new EventError(
       "招待リンクが無効です。新しいリンクを受け取ってください。",
     );
-  if (!data.joined_id && data.closed)
-    throw new EventError("このイベントは終了しました。");
-  if (!data.joined_id && data.full_event)
-    throw new EventError("このイベントは定員の20人に達しました。");
-  return { code, title: data.title, joinedId: data.joined_id || null };
+  // 新規参加を停止していても、既存の参加者が機種変更した場合は復旧できる。
+  return {
+    code,
+    title: data.title,
+    joinedId: data.joined_id || null,
+    unavailable: data.closed
+      ? "このイベントは終了しました。"
+      : data.full_event
+        ? "このイベントは定員の20人に達しました。"
+        : null,
+  };
+}
+
+export async function myRecoveryGeneration(id: string) {
+  const { data, error } = await db().rpc("my_recovery_generation", {
+    p_event: id,
+  });
+  handleError(error);
+  if (data === null) throw new Error("recovery_status_unavailable");
+  return data;
+}
+
+export async function issueRecoveryCode(id: string, generation: number) {
+  const { data, error } = await db().rpc("issue_recovery_code", {
+    p_event: id,
+    p_generation: generation,
+  });
+  handleError(error);
+  if (!data) throw new Error("recovery_code_unavailable");
+  return displayRecoveryCode(data);
+}
+
+export async function recoverMember(invite: string, input: string) {
+  const code = normalizeRecoveryCode(input);
+  if (!code)
+    throw new EventError("英数字30文字の復旧コードを入力してください。");
+  if (!uuid.test(invite))
+    throw new EventError("招待リンクを開き直してください。");
+  await ensureSession();
+  // コードを URL やブラウザの保存領域に残さない。POST の本文でのみ照合する。
+  const { data, error } = await db()
+    .rpc("recover_member", { p_invite: invite, p_secret: code })
+    .single();
+  handleError(error);
+  if (data?.limited)
+    throw new EventError(
+      "試行回数が上限に達しました。1分後にもう一度お試しください。",
+    );
+  if (!data?.event_id || !uuid.test(data.event_id) || !data.replacement_code)
+    throw new EventError(
+      "復旧できませんでした。このイベントの最新のコードと招待リンクを確認してください。",
+    );
+  return {
+    eventId: data.event_id,
+    replacement: displayRecoveryCode(data.replacement_code),
+  };
 }
 
 export async function joinEvent(code: string, name: string) {
@@ -169,7 +225,7 @@ export async function loadEvents() {
 
 export async function loadEvent(id: string) {
   const unavailable =
-    "イベントを開けません。参加したブラウザで開くか、招待リンクから参加してください。";
+    "イベントを開けません。参加したブラウザで開いてください。機種変更した方は招待リンクから復旧できます。";
   if (!uuid.test(id)) throw new EventError(unavailable);
   const {
     data: { session },

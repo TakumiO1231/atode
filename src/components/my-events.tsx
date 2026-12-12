@@ -7,6 +7,7 @@ import {
   UsersRound,
   CalendarDays,
   Smartphone,
+  KeyRound,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { loadEvents, explain, type EventSummary } from "@/lib/events";
@@ -93,6 +94,18 @@ export function MyEvents() {
         <Smartphone size={16} />
         このブラウザで参加したイベントを表示します。
       </p>
+      <details className="recovery-help home-recovery">
+        <summary>
+          <KeyRound size={16} />
+          機種変更した方・復旧したい方
+        </summary>
+        <p>
+          元の招待リンクを開き、「復旧コードで戻る」を選びます。リンクが見つからなければ、ほかの参加者に送ってもらってください。
+        </p>
+        <p>
+          機種変更の前に、各イベントの「復旧コード」から自分のコードを発行し、自分だけで保管してください。
+        </p>
+      </details>
     </section>
   );
 }

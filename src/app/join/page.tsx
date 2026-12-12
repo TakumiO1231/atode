@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Back, Busy, Problem } from "@/components/shell";
-import { EventForm } from "@/components/event-form";
+import { InvitePanel } from "@/components/recovery";
 import { checkInvite, explain } from "@/lib/events";
 
 export default function Join() {
@@ -40,7 +40,7 @@ export default function Join() {
       {error ? (
         <Problem message={error} retry={() => location.reload()} />
       ) : invite ? (
-        <EventForm key={invite.code} invite={invite} />
+        <InvitePanel key={invite.code} invite={invite} />
       ) : (
         <Busy />
       )}
