@@ -1,0 +1,110 @@
+"use client";
+
+import Link from "next/link";
+import { useRef } from "react";
+import {
+  CircleHelp,
+  X,
+  ArrowLeft,
+  LoaderCircle,
+  RotateCw,
+  UserRoundPlus,
+  Smartphone,
+  ClipboardPenLine,
+} from "lucide-react";
+
+export function Header() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <header className="container-main topbar">
+      <Link className="brand" href="/" aria-label="atode. ホーム">
+        atode<span>.</span>
+      </Link>
+      <button className="help" onClick={() => dialog.current?.showModal()}>
+        <CircleHelp size={18} />
+        使い方
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby="guide"
+        onClick={(e) => {
+          if (e.target === dialog.current) dialog.current.close();
+        }}
+      >
+        <div className="panel guide">
+          <button
+            className="close"
+            aria-label="閉じる"
+            onClick={() => dialog.current?.close()}
+          >
+            <X />
+          </button>
+          <h2 id="guide">atode. の使い方</h2>
+          <h3>
+            <ClipboardPenLine /> イベントを作る
+          </h3>
+          <p>
+            飲み会や旅行の名前と、自分の表示名を入力します。メール登録は不要です。
+          </p>
+          <h3>
+            <UserRoundPlus /> 友だちを招待する
+          </h3>
+          <p>
+            イベントから招待リンクをコピーして、参加する人だけに送ります。受け取った人は名前を入れると参加できます。
+          </p>
+          <h3>
+            <Smartphone /> イベントに戻る
+          </h3>
+          <p>
+            前回と同じブラウザでホームを開きます。サイトデータを消すと参加情報を引き継げません。
+          </p>
+          <p className="callout">
+            会計の入力は開発中です。
+            <Link
+              className="underline"
+              href="/sample"
+              onClick={() => dialog.current?.close()}
+            >
+              精算のサンプルを見る
+            </Link>
+          </p>
+        </div>
+      </dialog>
+    </header>
+  );
+}
+export function Back() {
+  return (
+    <Link className="back" href="/">
+      <ArrowLeft size={18} />
+      ホームに戻る
+    </Link>
+  );
+}
+export function Busy() {
+  return (
+    <p role="status" className="status">
+      <LoaderCircle className="spin" size={21} />
+      読み込み中…
+    </p>
+  );
+}
+export function Problem({
+  message,
+  retry,
+}: {
+  message: string;
+  retry?: () => void;
+}) {
+  return (
+    <div role="alert" className="problem">
+      {message}
+      {retry && (
+        <button onClick={retry}>
+          <RotateCw size={16} />
+          再読み込み
+        </button>
+      )}
+    </div>
+  );
+}

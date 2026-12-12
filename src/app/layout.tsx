@@ -1,8 +1,11 @@
+import "@fontsource-variable/inter";
+import "@fontsource-variable/noto-sans-jp";
 import "./globals.css";
-
+import { Header } from "@/components/shell";
 export const metadata = {
-  title: "atode. | 割り勘",
+  title: { default: "atode. | みんなの割り勘", template: "%s | atode." },
   robots: { index: false, follow: false },
+  referrer: "no-referrer",
 };
 export default function RootLayout({
   children,
@@ -11,7 +14,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ja">
-      <body>{children}</body>
+      <body>
+        <Header />
+        {children}
+      </body>
     </html>
   );
 }

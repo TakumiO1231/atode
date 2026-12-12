@@ -102,6 +102,7 @@ export type Database = {
           closed_at: string | null
           created_at: string
           id: string
+          invite_code: string
           title: string
           version: number
         }
@@ -110,6 +111,7 @@ export type Database = {
           closed_at?: string | null
           created_at?: string
           id?: string
+          invite_code?: string
           title: string
           version?: number
         }
@@ -117,6 +119,7 @@ export type Database = {
           closed_at?: string | null
           created_at?: string
           id?: string
+          invite_code?: string
           title?: string
           version?: number
         }
@@ -359,7 +362,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      create_event: {
+        Args: { p_id: string; p_name: string; p_title: string }
+        Returns: string
+      }
+      invite_info: {
+        Args: { p_code: string }
+        Returns: {
+          closed: boolean
+          full_event: boolean
+          joined_id: string
+          title: string
+        }[]
+      }
+      join_event: { Args: { p_code: string; p_name: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
