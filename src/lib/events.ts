@@ -1,6 +1,7 @@
 import { createBrowserClient } from "./supabase/client";
 import type { Allocation, RoundingMode } from "./calculation/allocation";
 import type { Unit } from "./calculation/types";
+import { readSummaries } from "./event-list";
 import { uuid } from "./uuid";
 import { displayRecoveryCode, normalizeRecoveryCode } from "./recovery";
 import type { EventSnapshot } from "./supabase/event-snapshot";
@@ -196,31 +197,14 @@ export async function joinEvent(code: string, name: string) {
   return data;
 }
 
-export async function loadEvents() {
+export async function loadEvents(signal?: AbortSignal) {
   if (
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
     !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
   )
     return [];
   if (!(await hasSession())) return [];
-  const { data, error } = await db()
-    .from("events")
-    .select(
-      "id,title,closed_at,created_at,members(id,left_at),rounds(expenses(total_yen))",
-    )
-    .order("created_at", { ascending: false });
-  handleError(error);
-  return (data ?? []).map((item) => {
-    const bills = item.rounds.flatMap((round) => round.expenses);
-    return {
-      id: item.id,
-      title: item.title,
-      closed: Boolean(item.closed_at),
-      count: item.members.filter((person) => !person.left_at).length,
-      bills: bills.length,
-      total: bills.reduce((sum, bill) => sum + bill.total_yen, 0),
-    };
-  });
+  return readSummaries(db(), signal);
 }
 
 export async function loadEvent(id: string) {
@@ -275,7 +259,6 @@ export async function loadEvent(id: string) {
 }
 
 export type EventDetails = Awaited<ReturnType<typeof loadEvent>>;
-export type EventSummary = Awaited<ReturnType<typeof loadEvents>>[number];
 export type Round = EventDetails["rounds"][number];
 export type Bill = Round["expenses"][number];
 export type DraftBill = {

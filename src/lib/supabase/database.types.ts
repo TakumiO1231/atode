@@ -404,6 +404,20 @@ export type Database = {
         Returns: string
       }
       join_event: { Args: { p_code: string; p_name: string }; Returns: string }
+      my_event_summaries: {
+        Args: { p_before_created?: string; p_before_id?: string }
+        Returns: {
+          activity_at: string
+          bill_count: number
+          closed: boolean
+          created_at: string
+          id: string
+          member_count: number
+          my_net_yen: number
+          title: string
+          total_yen: number
+        }[]
+      }
       my_member_id: { Args: { p_event: string }; Returns: string }
       my_recovery_generation: { Args: { p_event: string }; Returns: number }
       recover_member: {

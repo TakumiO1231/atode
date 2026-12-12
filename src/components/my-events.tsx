@@ -5,38 +5,35 @@ import {
   ChevronRight,
   ReceiptText,
   UsersRound,
-  CalendarDays,
   Smartphone,
   KeyRound,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { loadEvents, explain, type EventSummary } from "@/lib/events";
-import { Problem } from "./shell";
+import { db, loadEvents, explain } from "@/lib/events";
+import type { EventSummary } from "@/lib/event-list";
+import { EventList } from "./event-list";
+import { Busy, Problem } from "./shell";
 
-function Summary({ item }: { item: EventSummary }) {
-  const sample = item.id === "sample";
+function Sample() {
   return (
-    <Link className="summary" href={sample ? "/sample" : "/events/" + item.id}>
-      <span className={sample ? "illustrated sample" : "illustrated"}>
-        {sample ? <Beer /> : <CalendarDays />}
+    <Link className="summary" href="/sample">
+      <span className="illustrated sample">
+        <Beer />
       </span>
       <div className="summary-name">
         <div className="event-heading">
-          <h3>{item.title}</h3>
-          {sample ? (
-            <span className="tag">サンプル</span>
-          ) : (
-            item.closed && <span className="tag">終了</span>
-          )}
+          <h3>友だちと忘年会</h3>
+          <span className="tag">サンプル</span>
         </div>
         <div className="summary-data">
           <div className="meta">
             <UsersRound />
-            {item.count}人<i />
+            3人
+            <i />
             <ReceiptText />
-            会計{item.bills}件
+            会計2件
           </div>
-          <strong>¥{item.total.toLocaleString("ja-JP")}</strong>
+          <strong>¥17,000</strong>
         </div>
       </div>
       <ChevronRight size={19} className="muted" />
@@ -47,48 +44,64 @@ function Summary({ item }: { item: EventSummary }) {
 export function MyEvents() {
   const [events, setEvents] = useState<EventSummary[]>();
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    let seq = 0;
-    function refresh() {
-      const request = ++seq;
-      loadEvents()
-        .then((data) => {
-          if (request === seq) {
-            setEvents(data);
-            setError("");
-          }
-        })
-        .catch((err) => {
-          if (request === seq) setError(explain(err));
-        });
+    let current: AbortController | undefined;
+    let channel: ReturnType<ReturnType<typeof db>["channel"]> | undefined;
+    let alive = true;
+    async function refresh() {
+      if (!alive) return;
+      current?.abort();
+      current = new AbortController();
+      const { signal } = current;
+      try {
+        const data = await loadEvents(signal);
+        if (signal.aborted) return;
+        setEvents(data);
+        setError("");
+        if (data.length && !channel) {
+          channel = db()
+            .channel("my-events")
+            .on(
+              "postgres_changes",
+              { event: "UPDATE", schema: "public", table: "events" },
+              () => void refresh(),
+            )
+            .subscribe((status) => {
+              if (status === "SUBSCRIBED") void refresh();
+            });
+        }
+      } catch (err) {
+        if (!signal.aborted) setError(explain(err));
+      }
     }
-    refresh();
+    void refresh();
     window.addEventListener("pageshow", refresh);
     window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
     return () => {
-      seq++;
+      alive = false;
+      current?.abort();
+      if (channel) void db().removeChannel(channel);
       window.removeEventListener("pageshow", refresh);
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
     };
-  }, []);
+  }, [attempt]);
+
   return (
     <section className="my-events">
-      <h2>イベント一覧</h2>
-      {error && <Problem message={error} retry={() => location.reload()} />}
-      {events?.map((event) => (
-        <Summary item={event} key={event.id} />
-      ))}
-      {!events?.length && (
-        <Summary
-          item={{
-            id: "sample",
-            title: "友だちと忘年会",
-            count: 3,
-            bills: 2,
-            total: 17000,
-            closed: false,
-          }}
-        />
+      {error ? (
+        <Problem message={error} retry={() => setAttempt((n) => n + 1)} />
+      ) : !events ? (
+        <Busy />
+      ) : events.length ? (
+        <EventList items={events} />
+      ) : (
+        <>
+          <h2>イベント一覧</h2>
+          <Sample />
+        </>
       )}
       <p className="storage-note">
         <Smartphone size={16} />
