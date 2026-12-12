@@ -18,23 +18,29 @@ export type Database = {
         Row: {
           event_id: string
           expense_id: string
+          fixed_yen: number | null
           member_id: string
           round_id: string
+          weight: number | null
           yen: number
         }
         ComputedFields: never
         Insert: {
           event_id: string
           expense_id: string
+          fixed_yen?: number | null
           member_id: string
           round_id: string
+          weight?: number | null
           yen: number
         }
         Update: {
           event_id?: string
           expense_id?: string
+          fixed_yen?: number | null
           member_id?: string
           round_id?: string
+          weight?: number | null
           yen?: number
         }
         Relationships: [
@@ -132,6 +138,7 @@ export type Database = {
           id: string
           remainder_member_id: string | null
           round_id: string
+          rounding_mode: string
           rounding_unit: number
           slot: number
           title: string
@@ -144,6 +151,7 @@ export type Database = {
           id?: string
           remainder_member_id?: string | null
           round_id: string
+          rounding_mode?: string
           rounding_unit?: number
           slot: number
           title: string
@@ -155,6 +163,7 @@ export type Database = {
           id?: string
           remainder_member_id?: string | null
           round_id?: string
+          rounding_mode?: string
           rounding_unit?: number
           slot?: number
           title?: string
@@ -362,6 +371,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_round: {
+        Args: {
+          p_event: string
+          p_members: string[]
+          p_name: string
+          p_version: number
+        }
+        Returns: string
+      }
       create_event: {
         Args: { p_id: string; p_name: string; p_title: string }
         Returns: string
@@ -376,6 +394,20 @@ export type Database = {
         }[]
       }
       join_event: { Args: { p_code: string; p_name: string }; Returns: string }
+      my_member_id: { Args: { p_event: string }; Returns: string }
+      save_expense: {
+        Args: {
+          p_bill: Json
+          p_edit: boolean
+          p_event: string
+          p_version: number
+        }
+        Returns: string
+      }
+      set_groups: {
+        Args: { p_event: string; p_groups: Json; p_version: number }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

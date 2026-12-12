@@ -1,4 +1,6 @@
 import { createBrowserClient } from "./supabase/client";
+import type { Allocation, RoundingMode } from "./calculation/allocation";
+import type { Unit } from "./calculation/types";
 
 export const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -18,6 +20,32 @@ export function explain(reason: unknown) {
 function handleError(error: { message: string; code?: string } | null) {
   if (!error) return;
   switch (error.message) {
+    case "event_changed":
+      throw new EventError(
+        "ほかの人が更新しました。最新の内容を確認してから、もう一度入力してください。",
+      );
+    case "expense_limit":
+      throw new EventError("1イベントに登録できる会計は50件までです。");
+    case "expense_missing":
+      throw new EventError(
+        "会計が見つかりません。最新の内容を確認してください。",
+      );
+    case "invalid_round":
+      throw new EventError("会の名前を1〜40文字で入力してください。");
+    case "invalid_participants":
+    case "not_a_member":
+      throw new EventError(
+        "参加者が変わりました。最新の参加者を確認してください。",
+      );
+    case "invalid_groups":
+      throw new EventError("グループ名は24文字以内で入力してください。");
+    case "allocation_mismatch":
+    case "amount_mismatch":
+    case "invalid_recipient":
+    case "invalid_expense":
+      throw new EventError(
+        "会計を保存できません。金額と端数の設定を確認してください。",
+      );
     case "event_full":
       throw new EventError("このイベントは定員の20人に達しました。");
     case "event_closed":
@@ -145,23 +173,103 @@ export async function loadEvent(id: string) {
     "イベントを開けません。参加したブラウザで開くか、招待リンクから参加してください。";
   if (!uuid.test(id) || !(await hasSession()))
     throw new EventError(unavailable);
-  const { data, error } = await db()
-    .from("events")
-    .select(
-      "id,title,invite_code,closed_at,created_at,version,members(id,display_name,seat,left_at),rounds(id,name,position,expenses(id,slot,title,total_yen))",
-    )
-    .eq("id", id)
-    .maybeSingle();
+  const [{ data, error }, identity] = await Promise.all([
+    db()
+      .from("events")
+      .select(
+        "id,title,invite_code,closed_at,created_at,version,groups(id,name),members(id,display_name,seat,left_at,group_id),rounds(id,name,position,round_members(member_id),expenses(id,slot,title,total_yen,rounding_unit,rounding_mode,remainder_member_id,payments(member_id,yen),allocations(member_id,yen,weight,fixed_yen)))",
+      )
+      .eq("id", id)
+      .maybeSingle(),
+    db().rpc("my_member_id", { p_event: id }),
+  ]);
   handleError(error);
-  if (!data) throw new EventError(unavailable);
+  handleError(identity.error);
+  if (!data || !identity.data) throw new EventError(unavailable);
+  const members = data.members
+    .map((member) => ({
+      ...member,
+      group: data.groups.find((g) => g.id === member.group_id)?.name ?? "",
+      label:
+        member.display_name +
+        (member.id === identity.data
+          ? "（自分）"
+          : data.members.some(
+                (m) =>
+                  m.id !== member.id && m.display_name === member.display_name,
+              )
+            ? "（" + member.seat + "）"
+            : ""),
+    }))
+    .sort((a, b) => a.seat - b.seat);
   return {
     ...data,
-    members: data.members
-      .filter((member) => !member.left_at)
-      .sort((a, b) => a.seat - b.seat),
-    rounds: data.rounds.sort((a, b) => a.position - b.position),
+    me: identity.data,
+    members: members.filter((m) => !m.left_at),
+    allMembers: members,
+    rounds: data.rounds
+      .sort((a, b) => a.position - b.position)
+      .map((round) => ({
+        ...round,
+        expenses: round.expenses.sort((a, b) => a.slot - b.slot),
+        people: members.filter((m) =>
+          round.round_members.some((row) => row.member_id === m.id),
+        ),
+      })),
   };
 }
 
 export type EventDetails = Awaited<ReturnType<typeof loadEvent>>;
 export type EventSummary = Awaited<ReturnType<typeof loadEvents>>[number];
+export type Round = EventDetails["rounds"][number];
+export type Bill = Round["expenses"][number];
+export type DraftBill = {
+  id: string;
+  title: string;
+  round_id: string;
+  total_yen: number;
+  rounding_mode: RoundingMode;
+  rounding_unit: Unit;
+  remainder_member_id: string | null;
+  entries: Allocation[];
+};
+
+export async function saveExpense(
+  event: EventDetails,
+  bill: DraftBill,
+  edit: boolean,
+) {
+  const { error } = await db().rpc("save_expense", {
+    p_event: event.id,
+    p_version: event.version,
+    p_bill: bill,
+    p_edit: edit,
+  });
+  handleError(error);
+}
+
+export async function addRound(
+  event: EventDetails,
+  name: string,
+  ids: string[],
+) {
+  const { error } = await db().rpc("add_round", {
+    p_event: event.id,
+    p_version: event.version,
+    p_name: name,
+    p_members: ids,
+  });
+  handleError(error);
+}
+
+export async function setGroups(
+  event: EventDetails,
+  groups: Record<string, string>,
+) {
+  const { error } = await db().rpc("set_groups", {
+    p_event: event.id,
+    p_version: event.version,
+    p_groups: groups,
+  });
+  handleError(error);
+}

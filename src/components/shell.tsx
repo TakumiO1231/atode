@@ -59,7 +59,7 @@ export function Header() {
             前回と同じブラウザでホームを開きます。サイトデータを消すと参加情報を引き継げません。
           </p>
           <p className="callout">
-            会計の入力は開発中です。
+            「会計を追加」から立替額と負担する人を入力します。二次会は「次の会を追加」から参加者を選べます。
             <Link
               className="underline"
               href="/sample"

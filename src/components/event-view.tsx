@@ -3,14 +3,76 @@
 import { useEffect, useState } from "react";
 import {
   Check,
+  ChevronRight,
+  Plus,
+  Wallet,
+  Settings2,
   Copy,
   ReceiptText,
   Share2,
   UsersRound,
   RefreshCw,
 } from "lucide-react";
-import { db, explain, loadEvent, type EventDetails } from "@/lib/events";
+import {
+  db,
+  explain,
+  EventError,
+  loadEvent,
+  type EventDetails,
+  type Round,
+  type Bill,
+} from "@/lib/events";
 import { Busy, Problem } from "./shell";
+import { balances } from "@/lib/calculation/balance";
+import { BillForm } from "./bill-form";
+import { RoundForm, GroupForm } from "./ledger-sheet";
+
+type Editor = { event: EventDetails } & (
+  | { kind: "bill"; round: Round; bill?: Bill }
+  | { kind: "groups" }
+  | { kind: "round" }
+);
+const yen = (n: number) => "¥" + Math.abs(n).toLocaleString("ja-JP");
+
+function BalanceList({ event, bills }: { event: EventDetails; bills: Bill[] }) {
+  const entry = ({ member_id, yen }: { member_id: string; yen: number }) => ({
+    memberId: member_id,
+    yen,
+  });
+  const net = balances(
+    bills.map((bill) => ({
+      payments: bill.payments.map(entry),
+      allocations: bill.allocations.map(entry),
+    })),
+  );
+  const people = event.allMembers
+    .filter((m) => !m.left_at || net.get(m.id))
+    .sort((a, b) => Number(b.id === event.me) - Number(a.id === event.me));
+  return (
+    <section className="panel section balances">
+      <h2>
+        <Wallet />
+        みんなの精算額<small>全会計の合計</small>
+      </h2>
+      <ul>
+        {people.map((m) => {
+          const value = net.get(m.id) ?? 0;
+          return (
+            <li key={m.id} className={m.id === event.me ? "own" : ""}>
+              <span>{m.label}</span>
+              <small
+                className={value > 0 ? "credit" : value < 0 ? "debit" : ""}
+              >
+                {value > 0 ? "受け取り" : value < 0 ? "支払い" : "精算不要"}
+              </small>
+              <b>{yen(value)}</b>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 function InviteButtons({ event }: { event: EventDetails }) {
   const [copied, setCopied] = useState(false);
@@ -79,6 +141,7 @@ function InviteButtons({ event }: { event: EventDetails }) {
 export function EventView({ id }: { id: string }) {
   const [event, setEvent] = useState<EventDetails>();
   const [error, setError] = useState("");
+  const [editor, setEditor] = useState<Editor>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -110,7 +173,11 @@ export function EventView({ id }: { id: string }) {
         }
       } catch (err) {
         if (alive && request === sequence) {
-          setEvent(undefined);
+          // 通信が一時的に切れても、編集中の入力欄を消さない。
+          if (err instanceof EventError) {
+            setEvent(undefined);
+            setEditor(undefined);
+          }
           setError(explain(err));
         }
       }
@@ -118,19 +185,31 @@ export function EventView({ id }: { id: string }) {
     const onFocus = () => void refresh();
     void refresh();
     window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onFocus);
     return () => {
       alive = false;
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onFocus);
       if (channel) void db().removeChannel(channel);
     };
   }, [id, attempt]);
   const retry = () => setAttempt((n) => n + 1);
-  if (error) return <Problem message={error} retry={retry} />;
-  if (!event) return <Busy />;
+  if (!event)
+    return error ? <Problem message={error} retry={retry} /> : <Busy />;
   const bills = event.rounds.flatMap((round) => round.expenses);
   const sum = bills.reduce((value, expense) => value + expense.total_yen, 0);
+  const latest = event.rounds.at(-1);
+  const editable = !event.closed_at;
+  const canAdd = editable && bills.length < 50;
+  const names = new Map(event.allMembers.map((m) => [m.id, m.label]));
+  function onClose(saved: boolean) {
+    setEditor(undefined);
+    if (saved || error) retry();
+  }
+  const stale = event.version !== editor?.event.version;
   return (
     <>
+      {error && <Problem message={error} retry={retry} />}
       <section className="event-info">
         <div className="flex justify-between items-center gap-3">
           <h1>{event.title}</h1>
@@ -147,8 +226,82 @@ export function EventView({ id }: { id: string }) {
           　·　会計 {bills.length}件
         </p>
         <div className="amount">
-          <span>会計合計</span>¥{sum.toLocaleString("ja-JP")}
+          <span>会計合計</span>
+          {yen(sum)}
         </div>
+        {canAdd && latest && (
+          <button
+            className="primary add-bill"
+            onClick={() => setEditor({ kind: "bill", event, round: latest })}
+          >
+            <Plus />
+            会計を追加
+            {event.rounds.length > 1 && <span>（{latest.name}）</span>}
+          </button>
+        )}
+        {editable && !canAdd && <p>会計の上限（50件）に達しました。</p>}
+      </section>
+      {bills.length > 0 && <BalanceList bills={bills} event={event} />}
+      <section className="panel section ledger-list">
+        <h2>
+          <ReceiptText />
+          会計一覧<small>{bills.length} / 50件</small>
+        </h2>
+        {event.rounds.map((round) => (
+          <div key={round.id} className="round">
+            <div className="section-heading">
+              <h3>
+                {round.name}
+                <small>{round.people.length}人</small>
+              </h3>
+              {canAdd && round !== latest && (
+                <button
+                  className="text-action"
+                  aria-label={round.name + "に会計を追加"}
+                  onClick={() => setEditor({ kind: "bill", event, round })}
+                >
+                  <Plus size={16} />
+                  会計を追加
+                </button>
+              )}
+            </div>
+            {round.expenses.length === 0 ? (
+              <p className="hint">会計はまだありません。</p>
+            ) : (
+              round.expenses.map((bill) => (
+                <button
+                  key={bill.id}
+                  disabled={!editable}
+                  className="bill-row"
+                  onClick={() =>
+                    setEditor({ kind: "bill", event, round, bill })
+                  }
+                >
+                  <span>
+                    {bill.title}
+                    <small>
+                      {bill.payments
+                        .map((p) => names.get(p.member_id))
+                        .join("、")}
+                      が立替
+                    </small>
+                  </span>
+                  <b>{yen(bill.total_yen)}</b>
+                  {editable && <ChevronRight size={17} />}
+                </button>
+              ))
+            )}
+          </div>
+        ))}
+        {canAdd && (
+          <button
+            className="secondary add-round"
+            onClick={() => setEditor({ kind: "round", event })}
+          >
+            <Plus />
+            次の会を追加
+          </button>
+        )}
       </section>
       <section className="panel section">
         <h2>
@@ -159,35 +312,41 @@ export function EventView({ id }: { id: string }) {
           {event.members.map((m) => (
             <li key={m.id}>
               <span>{m.seat}</span>
-              {m.display_name}
+              <div>
+                {m.label}
+                {m.group && <small>{m.group}</small>}
+              </div>
             </li>
           ))}
         </ul>
-        {!event.closed_at && <InviteButtons event={event} />}
+        {editable && (
+          <>
+            <button
+              className="text-action set-groups"
+              onClick={() => setEditor({ kind: "groups", event })}
+            >
+              <Settings2 size={16} />
+              グループを設定
+            </button>
+            <InviteButtons event={event} />
+          </>
+        )}
       </section>
-      <section className="panel section">
-        <h2>
-          <ReceiptText />
-          会計一覧
-        </h2>
-        {event.rounds.map((round) => (
-          <div key={round.id} className="round">
-            <h3>{round.name}</h3>
-            {round.expenses.length === 0 ? (
-              <p className="hint">
-                会計はまだありません。入力機能は開発中です。
-              </p>
-            ) : (
-              round.expenses.map((bill) => (
-                <div className="line" key={bill.id}>
-                  {bill.title}
-                  <b>¥{bill.total_yen.toLocaleString("ja-JP")}</b>
-                </div>
-              ))
-            )}
-          </div>
-        ))}
-      </section>
+      {editor?.kind === "bill" && (
+        <BillForm
+          event={editor.event}
+          round={editor.round}
+          bill={editor.bill}
+          stale={stale}
+          onClose={onClose}
+        />
+      )}
+      {editor?.kind === "groups" && (
+        <GroupForm event={editor.event} stale={stale} onClose={onClose} />
+      )}
+      {editor?.kind === "round" && (
+        <RoundForm event={editor.event} stale={stale} onClose={onClose} />
+      )}
     </>
   );
 }

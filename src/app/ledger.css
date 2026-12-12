@@ -1,0 +1,457 @@
+/* イベント全体の精算額と会計一覧 */
+.add-bill,
+.add-round,
+.ledger-sheet .primary {
+  width: 100%;
+}
+.add-bill,
+.add-round {
+  margin-top: 18px;
+  overflow-wrap: anywhere;
+}
+.add-bill,
+.add-bill:hover {
+  background: #e1f9e9;
+  color: #085039;
+}
+.add-bill:hover {
+  background: #fff;
+}
+.add-bill span {
+  margin-left: -8px;
+  max-width: 45%;
+  font-size: 14px;
+}
+.balances li,
+.bill-row,
+.section-heading,
+.text-action,
+.ledger-sheet header,
+.details-toggle,
+.round-label,
+.selection label,
+.switch-payers {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.balances li,
+.bill-row {
+  font-size: 15px;
+  font-weight: 610;
+  min-height: 48px;
+  padding: 9px 0;
+  font-variant-numeric: tabular-nums;
+}
+.balances li span,
+.bill-row span {
+  flex: 1;
+  min-width: 0;
+}
+.balances li b {
+  min-width: 5em;
+  text-align: right;
+  font-weight: 740;
+}
+.balances li.own {
+  padding: 12px;
+  background: #edf8f1;
+  border-radius: 10px;
+  margin: 0 -8px 3px;
+}
+.balances li.own b {
+  font-size: 17px;
+}
+.balances small,
+.people small,
+.round small {
+  font-size: 12px;
+  font-weight: 540;
+  color: var(--muted);
+}
+.balances li small {
+  font-weight: 660;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.balances .credit {
+  color: var(--accent);
+}
+.balances .debit {
+  color: #ab4c16;
+}
+.bill-row,
+.section-heading,
+.ledger-sheet header,
+.details-toggle {
+  justify-content: space-between;
+}
+.ledger-list .section-heading {
+  background: #f1f5f2;
+  border-radius: 8px;
+  padding: 0 12px;
+  min-height: 42px;
+}
+.ledger-list .round + .round {
+  border: 0;
+  margin-top: 10px;
+  padding: 0;
+}
+.ledger-list h3 small {
+  margin-left: 10px;
+  white-space: nowrap;
+}
+.bill-row {
+  width: 100%;
+  text-align: left;
+  padding: 13px 4px;
+}
+.bill-row b {
+  white-space: nowrap;
+}
+.bill-row:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.bill-row:enabled:hover {
+  color: var(--accent);
+  background: #f8fbf9;
+}
+.bill-row svg {
+  color: var(--muted);
+}
+.bill-row small,
+.people small {
+  display: block;
+  margin-top: 3px;
+}
+.bill-row + .bill-row,
+.balances li:not(.own) + li {
+  border-top: 1px solid var(--line);
+}
+.text-action {
+  color: var(--accent);
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 650;
+  gap: 4px;
+}
+.section-heading .text-action {
+  flex-shrink: 0;
+}
+.text-action:hover {
+  text-decoration: underline;
+}
+.set-groups {
+  margin: 8px 0 0 auto;
+}
+.set-groups + .invite-actions {
+  margin-top: 6px;
+}
+
+/* 会計・グループ・次の会の共通フォーム */
+body:has(.ledger-sheet[open]) {
+  overflow: hidden;
+}
+.ledger-sheet {
+  --gutter: 26px;
+  width: 540px;
+  max-width: calc(100% - 32px);
+  max-height: 92dvh;
+  overflow: hidden;
+  font-weight: 610;
+  font-size: 14px;
+}
+.ledger-sheet form {
+  display: flex;
+  flex-direction: column;
+  max-height: 92dvh;
+}
+.ledger-sheet header,
+.ledger-sheet footer {
+  padding: 12px var(--gutter);
+  flex-shrink: 0;
+}
+.ledger-sheet header {
+  border-bottom: 1px solid var(--line);
+}
+.ledger-sheet h2 {
+  font-size: 19px;
+}
+.ledger-sheet header button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+}
+.ledger-sheet footer {
+  border-top: 1px solid var(--line);
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+.ledger-sheet .primary:disabled {
+  cursor: default;
+  opacity: 1;
+  background: #e2eae6;
+  color: #64796e;
+  transform: none;
+}
+.sheet-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px var(--gutter) 20px;
+}
+.sheet-body fieldset {
+  min-width: 0;
+}
+.round-label {
+  color: var(--muted);
+  font-size: 13px;
+  gap: 5px;
+}
+.round-label span {
+  background: var(--light);
+  color: var(--accent);
+  padding: 4px 11px;
+  border-radius: 8px;
+  margin-right: 4px;
+  max-width: 70%;
+}
+.field {
+  display: block;
+  margin-top: 16px;
+}
+.field:first-child,
+.sheet-body fieldset > .hint:first-child {
+  margin-top: 0;
+}
+.ledger-sheet input,
+.ledger-sheet select {
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 12px;
+}
+.ledger-sheet select {
+  display: block;
+  width: 100%;
+  border: 1px solid #bfcec5;
+  border-radius: 11px;
+  font-size: 16px;
+  background: #fcfdfa;
+  font-weight: 490;
+}
+.ledger-sheet .total-input {
+  font-size: 24px;
+  font-weight: 710;
+  letter-spacing: -0.02em;
+  padding-block: 7px;
+}
+.ledger-sheet .section-heading {
+  margin-top: 10px;
+}
+.ledger-sheet h3,
+.field {
+  font-weight: 690;
+}
+.switch-payers,
+.selection label {
+  font-weight: 570;
+  cursor: pointer;
+  min-height: 44px;
+}
+.switch-payers {
+  font-size: 13px;
+}
+.ledger-sheet input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.selection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.field + .selection {
+  margin-top: 12px;
+}
+.selection label {
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.selection label:has(:checked) {
+  background: #eaf8f0;
+  border-color: #a7d9be;
+}
+.person-input,
+.weights,
+.breakdown,
+.rounding {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.person-input {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  margin-top: 10px;
+}
+.ledger-sheet .person-input input,
+.ledger-sheet .weights input {
+  margin: 0;
+}
+.person-input input[inputmode="numeric"],
+.weights input {
+  text-align: right;
+}
+.details-toggle {
+  margin-top: 18px;
+  width: 100%;
+  min-height: 51px;
+  border-block: 1px solid var(--line);
+  color: var(--accent);
+  font-weight: 680;
+  text-align: left;
+  font-size: 14px;
+}
+.details-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.advanced {
+  margin: 10px 0 18px;
+}
+.weights {
+  grid-template-columns: 1fr 34% 21%;
+  margin-top: 8px;
+}
+.caption {
+  font-size: 12px;
+  font-weight: 540;
+  color: var(--muted);
+  margin-top: 14px;
+}
+.weights.caption span:not(:first-child) {
+  text-align: center;
+}
+.group-apply {
+  margin-left: auto;
+  font-size: 12px;
+}
+.rounding {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 20px 0 0;
+}
+.rounding select,
+.field select {
+  margin-top: 6px;
+}
+.preview {
+  margin-top: 18px;
+  border-radius: 14px;
+  background: #eff8f1;
+  padding: 16px;
+}
+.breakdown {
+  grid-template-columns: 1fr 29% 29%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  margin-top: 11px;
+}
+.breakdown span:first-child {
+  text-align: left;
+}
+.breakdown span:nth-child(2) {
+  font-weight: 500;
+}
+.adjustment {
+  border-top: 1px solid #cce5d4;
+  margin-top: 12px;
+  padding-top: 11px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.sheet-body .problem {
+  margin-top: 14px;
+}
+.ledger-sheet footer .problem {
+  margin-bottom: 10px;
+}
+@media (max-width: 560px) {
+  .ledger-sheet {
+    --gutter: 20px;
+    margin: auto auto 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 96dvh;
+    border-radius: 20px 20px 0 0;
+  }
+  .ledger-sheet form {
+    max-height: 96dvh;
+  }
+  .ledger-sheet header {
+    padding-block: 7px;
+  }
+  .ledger-sheet footer {
+    padding-top: 10px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .ledger-sheet .primary {
+    min-height: 49px;
+  }
+  .add-bill,
+  .add-round {
+    min-height: 48px;
+    font-size: 15px;
+  }
+  .balances li,
+  .bill-row,
+  .breakdown {
+    font-size: 14px;
+  }
+  .breakdown.caption {
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .ledger-sheet {
+    --gutter: 14px;
+  }
+  .ledger-sheet .section-heading {
+    font-size: 13px;
+  }
+  .selection label,
+  .switch-payers {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .weights,
+  .breakdown {
+    gap: 5px;
+  }
+  .ledger-sheet input,
+  .ledger-sheet select {
+    padding-inline: 8px;
+  }
+  .preview {
+    padding: 13px;
+  }
+  .add-bill {
+    padding-inline: 8px;
+  }
+  .balances li.own b {
+    font-size: 15px;
+  }
+  .balances li b {
+    min-width: 4.2em;
+  }
+}

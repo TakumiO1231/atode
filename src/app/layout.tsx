@@ -1,6 +1,7 @@
 import "@fontsource-variable/inter";
 import "@fontsource-variable/noto-sans-jp";
 import "./globals.css";
+import "./ledger.css";
 import { Header } from "@/components/shell";
 export const metadata = {
   title: { default: "atode. | みんなの割り勘", template: "%s | atode." },
