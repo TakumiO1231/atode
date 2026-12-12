@@ -11,7 +11,8 @@ body {
   margin: 0;
   background: #fcfcf8;
   color: var(--ink);
-  font-family: "Inter Variable", "Noto Sans JP Variable", sans-serif;
+  font-family: "Inter Variable", "Hiragino Sans", "Yu Gothic UI",
+    "Noto Sans CJK JP", "Meiryo", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 a,

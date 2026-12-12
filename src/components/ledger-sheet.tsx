@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X, Check, LoaderCircle } from "lucide-react";
-import { addRound, explain, setGroups, type EventDetails } from "@/lib/events";
+import { explain, type eventActions, type EventDetails } from "@/lib/events";
 
 export type EditorProps = {
+  actions: typeof eventActions;
   event: EventDetails;
   onClose: (saved: boolean) => void;
   stale: boolean;
@@ -116,7 +117,7 @@ export function LedgerSheet({
   );
 }
 
-export function RoundForm({ event, onClose, stale }: EditorProps) {
+export function RoundForm({ event, onClose, stale, actions }: EditorProps) {
   const next = event.rounds.length + 1;
   const latest = event.rounds.at(-1);
   const [title, setTitle] = useState(
@@ -135,7 +136,7 @@ export function RoundForm({ event, onClose, stale }: EditorProps) {
       onClose={onClose}
       stale={stale}
       disabled={!title.trim() || !ids.length}
-      save={() => addRound(event, title.trim(), ids)}
+      save={() => actions.addRound(event, title.trim(), ids)}
     >
       <label className="field">
         会の名前
@@ -174,7 +175,7 @@ export function RoundForm({ event, onClose, stale }: EditorProps) {
   );
 }
 
-export function GroupForm({ event, onClose, stale }: EditorProps) {
+export function GroupForm({ event, onClose, stale, actions }: EditorProps) {
   const [names, setNames] = useState<Record<string, string>>(() =>
     Object.fromEntries(event.members.map((m) => [m.id, m.group])),
   );
@@ -185,7 +186,7 @@ export function GroupForm({ event, onClose, stale }: EditorProps) {
       onClose={onClose}
       stale={stale}
       save={() =>
-        setGroups(
+        actions.setGroups(
           event,
           Object.fromEntries(
             Object.entries(names).map(([k, v]) => [k, v.trim()]),

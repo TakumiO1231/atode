@@ -11,13 +11,7 @@ import {
   CalendarPlus,
   ShieldCheck,
 } from "lucide-react";
-import {
-  db,
-  setEventClosed,
-  type EventDetails,
-  type Bill,
-  type Round,
-} from "@/lib/events";
+import { db, type EventDetails, type Bill, type Round } from "@/lib/events";
 import { historyPage, historyTime, type HistoryItem } from "@/lib/history";
 import { LedgerSheet, type EditorProps } from "./ledger-sheet";
 import { Busy, Problem } from "./shell";
@@ -33,7 +27,7 @@ const icons: Record<string, typeof ReceiptText> = {
   event_reopened: LockKeyholeOpen,
 };
 
-export function StatusForm({ event, onClose, stale }: EditorProps) {
+export function StatusForm({ event, onClose, stale, actions }: EditorProps) {
   const closing = !event.closed_at;
   const bills = event.rounds.flatMap((r) => r.expenses);
   const total = bills.reduce((sum, b) => sum + b.total_yen, 0);
@@ -45,7 +39,7 @@ export function StatusForm({ event, onClose, stale }: EditorProps) {
       onClose={onClose}
       stale={stale}
       button={closing ? "終了する" : "再開する"}
-      save={() => setEventClosed(event, closing)}
+      save={() => actions.setEventClosed(event, closing)}
     >
       <div className="status-summary">
         <strong>{event.title}</strong>
@@ -195,7 +189,7 @@ export function BillDetails({
   round,
   onClose,
   stale,
-}: Omit<EditorProps, "event"> & { bill: Bill; round: Round }) {
+}: Pick<EditorProps, "onClose" | "stale"> & { bill: Bill; round: Round }) {
   const mode = { floor: "切り捨て", nearest: "四捨五入", ceil: "切り上げ" }[
     bill.rounding_mode
   ];

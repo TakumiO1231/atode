@@ -34,12 +34,25 @@ export async function readEventSnapshot(
   )
     return null;
 
-  const known = new Set(data.members.map((m) => m.id));
+  return {
+    ...data,
+    me: identity.data,
+    settlement: settleBills(
+      data.members,
+      data.rounds.flatMap((r) => r.expenses),
+    ),
+  };
+}
+
+type Entry = { member_id: string; yen: number };
+type Expense = { total_yen: number; payments: Entry[]; allocations: Entry[] };
+
+export function settleBills(members: { id: string }[], bills: Expense[]) {
+  const known = new Set(members.map((m) => m.id));
   const entry = ({ member_id, yen }: { member_id: string; yen: number }) => {
     if (!known.has(member_id)) throw new Error("unknown_member");
     return { memberId: member_id, yen };
   };
-  const bills = data.rounds.flatMap((r) => r.expenses);
   const net = balances(
     bills.map((bill) => {
       if (bill.total_yen !== bill.payments.reduce((sum, p) => sum + p.yen, 0))
@@ -50,11 +63,7 @@ export async function readEventSnapshot(
       };
     }),
   );
-  return {
-    ...data,
-    me: identity.data,
-    settlement: { net: Object.fromEntries(net), ...planTransfers(net) },
-  };
+  return { net: Object.fromEntries(net), ...planTransfers(net) };
 }
 export type EventSnapshot = NonNullable<
   Awaited<ReturnType<typeof readEventSnapshot>>

@@ -3,7 +3,6 @@ import Link from "next/link";
 import {
   Beer,
   ChevronRight,
-  ReceiptText,
   UsersRound,
   Smartphone,
   KeyRound,
@@ -16,7 +15,7 @@ import { Busy, Problem } from "./shell";
 
 function Sample() {
   return (
-    <Link className="summary" href="/sample">
+    <Link className="summary" href="/sample" prefetch={false}>
       <span className="illustrated sample">
         <Beer />
       </span>
@@ -28,12 +27,8 @@ function Sample() {
         <div className="summary-data">
           <div className="meta">
             <UsersRound />
-            3人
-            <i />
-            <ReceiptText />
-            会計2件
+            3人の画面を切り替えて試す
           </div>
-          <strong>¥17,000</strong>
         </div>
       </div>
       <ChevronRight size={19} className="muted" />
@@ -76,14 +71,17 @@ export function MyEvents() {
       }
     }
     void refresh();
-    window.addEventListener("pageshow", refresh);
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) void refresh();
+    };
+    window.addEventListener("pageshow", onPageShow);
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     return () => {
       alive = false;
       current?.abort();
       if (channel) void db().removeChannel(channel);
-      window.removeEventListener("pageshow", refresh);
+      window.removeEventListener("pageshow", onPageShow);
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
     };
@@ -96,7 +94,12 @@ export function MyEvents() {
       ) : !events ? (
         <Busy />
       ) : events.length ? (
-        <EventList items={events} />
+        <>
+          <EventList items={events} />
+          <Link className="trial-link" href="/sample" prefetch={false}>
+            <UsersRound size={17} /> 3人の会計で試す <ChevronRight size={16} />
+          </Link>
+        </>
       ) : (
         <>
           <h2>イベント一覧</h2>

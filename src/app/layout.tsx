@@ -1,5 +1,4 @@
 import "@fontsource-variable/inter";
-import "@fontsource-variable/noto-sans-jp";
 import "./globals.css";
 import "./ledger.css";
 import "./settlement.css";

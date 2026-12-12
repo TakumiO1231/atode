@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   ChevronRight,
@@ -21,6 +21,7 @@ import {
   db,
   explain,
   EventError,
+  eventActions,
   loadEvent,
   type EventDetails,
   type Round,
@@ -149,20 +150,33 @@ function InviteButtons({ event }: { event: EventDetails }) {
 export function EventView({ id }: { id: string }) {
   const [event, setEvent] = useState<EventDetails>();
   const [error, setError] = useState("");
-  const [editor, setEditor] = useState<Editor>();
   const [updating, setUpdating] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const refresh = useRef<(version?: number) => void>(() => {});
+
   useEffect(() => {
-    let alive = true;
-    let sequence = 0;
+    let active = true;
     let channel: ReturnType<ReturnType<typeof db>["channel"]> | undefined;
-    async function refresh() {
-      const request = ++sequence;
+    let current: AbortController | undefined;
+    let version = 0;
+    let pendingVersion = 0;
+
+    // 保存完了と同期通知が同じ変更を知らせる。どちらが先でも明細は一度だけ取得する。
+    async function reload(expected?: number) {
+      if (
+        !active ||
+        (expected && expected <= Math.max(version, pendingVersion))
+      )
+        return;
+      current?.abort();
+      current = new AbortController();
+      const { signal } = current;
+      pendingVersion = expected ?? 0;
+      if (expected) setUpdating(true);
       try {
-        const latest = await loadEvent(id);
-        if (!alive || request !== sequence) return;
+        const latest = await loadEvent(id, signal);
+        if (signal.aborted) return;
+        version = latest.version;
         setEvent(latest);
-        setUpdating(false);
         setError("");
         if (!channel) {
           channel = db()
@@ -175,44 +189,79 @@ export function EventView({ id }: { id: string }) {
                 table: "events",
                 filter: "id=eq." + id,
               },
-              () => {
-                if (alive) {
-                  setUpdating(true);
-                  void refresh();
-                }
+              ({ new: change }) => {
+                void reload(change.version);
               },
             )
             .subscribe((status) => {
-              if (status === "SUBSCRIBED" && alive) void refresh();
+              // 接続が確立するまでの変更や、切断中の変更も取得する。
+              if (status === "SUBSCRIBED") void reload();
             });
         }
       } catch (err) {
-        if (alive && request === sequence) {
-          // 通信が一時的に切れても、編集中の入力欄を消さない。
-          if (err instanceof EventError) {
-            setEvent(undefined);
-            setEditor(undefined);
-          }
-          setError(explain(err));
+        if (signal.aborted) return;
+        if (err instanceof EventError) {
+          version = 0;
+          setEvent(undefined);
+        }
+        setError(explain(err));
+      } finally {
+        if (!signal.aborted) {
+          pendingVersion = 0;
+          setUpdating(false);
         }
       }
     }
-    const onFocus = () => void refresh();
-    void refresh();
+
+    refresh.current = reload;
+    const onFocus = () => void reload();
+    void reload();
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onFocus);
-    window.addEventListener("pageshow", onFocus);
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) onFocus();
+    };
+    window.addEventListener("pageshow", onPageShow);
     return () => {
-      alive = false;
+      active = false;
+      current?.abort();
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onFocus);
-      window.removeEventListener("pageshow", onFocus);
+      window.removeEventListener("pageshow", onPageShow);
       if (channel) void db().removeChannel(channel);
     };
-  }, [id, attempt]);
-  const retry = () => setAttempt((n) => n + 1);
+  }, [id]);
+  const retry = () => refresh.current();
   if (!event)
     return error ? <Problem message={error} retry={retry} /> : <Busy />;
+  return (
+    <EventBoard
+      event={event}
+      live={{ error, updating, refresh: (version) => refresh.current(version) }}
+      actions={eventActions}
+    />
+  );
+}
+
+type Live = {
+  error: string;
+  updating: boolean;
+  refresh: (version?: number) => void;
+};
+
+export function EventBoard({
+  event,
+  live,
+  actions,
+}: {
+  event: EventDetails;
+  live?: Live;
+  actions: typeof eventActions;
+}) {
+  const [editor, setEditor] = useState<Editor>();
+  const error = live?.error;
+  const updating = live?.updating;
+  const retry = () => live?.refresh();
   const bills = event.rounds.flatMap((round) => round.expenses);
   const sum = bills.reduce((value, expense) => value + expense.total_yen, 0);
   const latest = event.rounds.at(-1);
@@ -221,8 +270,8 @@ export function EventView({ id }: { id: string }) {
   const names = new Map(event.allMembers.map((m) => [m.id, m.label]));
   function onClose(saved: boolean) {
     setEditor(undefined);
-    if (saved) setUpdating(true);
-    if (saved || error || editor?.kind === "status") retry();
+    if (saved && editor) live?.refresh(editor.event.version + 1);
+    else if (error) retry();
   }
   const stale = event.version !== editor?.event.version;
   return (
@@ -231,13 +280,15 @@ export function EventView({ id }: { id: string }) {
       <section className="event-info">
         <div className="flex justify-between items-center gap-3">
           <h1>{event.title}</h1>
-          <button
-            className="reload"
-            aria-label="最新の情報に更新"
-            onClick={retry}
-          >
-            <RefreshCw size={18} />
-          </button>
+          {live && (
+            <button
+              className="reload"
+              aria-label="最新の情報に更新"
+              onClick={retry}
+            >
+              <RefreshCw size={18} />
+            </button>
+          )}
         </div>
         <p>
           {event.closed_at
@@ -268,21 +319,25 @@ export function EventView({ id }: { id: string }) {
         )}
       </section>
       <div className="activity-actions">
-        <button
-          type="button"
-          onClick={() => setEditor({ kind: "history", event })}
-        >
-          <History size={17} />
-          変更履歴
-        </button>
-        <button
-          type="button"
-          disabled={!!error}
-          onClick={() => setEditor({ kind: "recovery", event })}
-        >
-          <KeyRound size={16} />
-          復旧コード
-        </button>
+        {live && (
+          <>
+            <button
+              type="button"
+              onClick={() => setEditor({ kind: "history", event })}
+            >
+              <History size={17} />
+              変更履歴
+            </button>
+            <button
+              type="button"
+              disabled={!!error}
+              onClick={() => setEditor({ kind: "recovery", event })}
+            >
+              <KeyRound size={16} />
+              復旧コード
+            </button>
+          </>
+        )}
         <button
           type="button"
           disabled={updating || !!error}
@@ -308,8 +363,8 @@ export function EventView({ id }: { id: string }) {
           bills.length > 0 && (
             <>
               <Settlement
-                key={event.version}
-                title={event.title}
+                key={event.version + "-" + event.me}
+                title={live ? event.title : event.title + "（サンプル）"}
                 closed={!!event.closed_at}
                 settlement={event.settlement}
                 people={event.allMembers}
@@ -408,7 +463,7 @@ export function EventView({ id }: { id: string }) {
             グループを設定
           </button>
         )}
-        <InviteButtons key={String(editable)} event={event} />
+        {live && <InviteButtons key={String(editable)} event={event} />}
       </section>
       {editor?.kind === "history" && (
         <EventHistory event={event} onClose={onClose} />
@@ -417,7 +472,12 @@ export function EventView({ id }: { id: string }) {
         <RecoverySheet id={event.id} onDismiss={() => onClose(false)} />
       )}
       {editor?.kind === "status" && (
-        <StatusForm event={editor.event} onClose={onClose} stale={stale} />
+        <StatusForm
+          actions={actions}
+          event={editor.event}
+          onClose={onClose}
+          stale={stale}
+        />
       )}
       {editor?.kind === "receipt" && (
         <BillDetails
@@ -429,6 +489,7 @@ export function EventView({ id }: { id: string }) {
       )}
       {editor?.kind === "bill" && (
         <BillForm
+          actions={actions}
           event={editor.event}
           round={editor.round}
           bill={editor.bill}
@@ -437,10 +498,20 @@ export function EventView({ id }: { id: string }) {
         />
       )}
       {editor?.kind === "groups" && (
-        <GroupForm event={editor.event} stale={stale} onClose={onClose} />
+        <GroupForm
+          actions={actions}
+          event={editor.event}
+          stale={stale}
+          onClose={onClose}
+        />
       )}
       {editor?.kind === "round" && (
-        <RoundForm event={editor.event} stale={stale} onClose={onClose} />
+        <RoundForm
+          actions={actions}
+          event={editor.event}
+          stale={stale}
+          onClose={onClose}
+        />
       )}
     </>
   );

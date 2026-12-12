@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { ChevronDown, UsersRound } from "lucide-react";
 import { allocate, type RoundingMode } from "@/lib/calculation/allocation";
 import type { Unit } from "@/lib/calculation/types";
-import { saveExpense, type Bill, type Round } from "@/lib/events";
+import type { Bill, Round } from "@/lib/events";
 import { LedgerSheet, type EditorProps } from "./ledger-sheet";
 
 type Person = Round["people"][number];
@@ -89,6 +89,7 @@ function preview(
 }
 
 export function BillForm({
+  actions,
   event,
   round,
   bill,
@@ -142,7 +143,7 @@ export function BillForm({
   async function save() {
     if (!result || error) return;
     id.current ??= crypto.randomUUID();
-    await saveExpense(
+    await actions.saveExpense(
       event,
       {
         id: id.current,

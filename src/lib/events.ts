@@ -207,7 +207,7 @@ export async function loadEvents(signal?: AbortSignal) {
   return readSummaries(db(), signal);
 }
 
-export async function loadEvent(id: string) {
+export async function loadEvent(id: string, signal?: AbortSignal) {
   const unavailable =
     "イベントを開けません。参加したブラウザで開いてください。機種変更した方は招待リンクから復旧できます。";
   if (!uuid.test(id)) throw new EventError(unavailable);
@@ -218,6 +218,7 @@ export async function loadEvent(id: string) {
   handleError(error);
   if (!session) throw new EventError(unavailable);
   const response = await fetch("/api/event?id=" + id, {
+    signal,
     headers: { Authorization: "Bearer " + session.access_token },
     cache: "no-store",
     redirect: "error",
@@ -225,7 +226,10 @@ export async function loadEvent(id: string) {
   if ([401, 403, 404].includes(response.status))
     throw new EventError(unavailable);
   if (!response.ok) throw new Error("event_load_failed");
-  const data: EventSnapshot = await response.json();
+  return eventDetails(await response.json());
+}
+
+export function eventDetails(data: EventSnapshot) {
   const members = data.members
     .map((member) => ({
       ...member,
@@ -258,7 +262,7 @@ export async function loadEvent(id: string) {
   };
 }
 
-export type EventDetails = Awaited<ReturnType<typeof loadEvent>>;
+export type EventDetails = ReturnType<typeof eventDetails>;
 export type Round = EventDetails["rounds"][number];
 export type Bill = Round["expenses"][number];
 export type DraftBill = {
@@ -320,3 +324,5 @@ export async function setEventClosed(event: EventDetails, closed: boolean) {
   });
   handleError(error);
 }
+
+export const eventActions = { saveExpense, setEventClosed, addRound, setGroups };
