@@ -1,6 +1,8 @@
 import { ReceiptText, ArrowRight, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { Back } from "@/components/shell";
+import { Settlement } from "@/components/settlement";
+import { planTransfers } from "@/lib/calculation/transfers";
 import { balances } from "@/lib/calculation/balance";
 
 export const metadata = { title: "精算サンプル" };
@@ -17,6 +19,13 @@ const example = [
   },
 ];
 export default function Sample() {
+  const net = balances(example);
+  const settlement = { net: Object.fromEntries(net), ...planTransfers(net) };
+  const members = people.map((id, i) => ({
+    id,
+    display_name: id,
+    seat: i + 1,
+  }));
   return (
     <main className="detail">
       <Back />
@@ -28,14 +37,26 @@ export default function Sample() {
           <span>会計合計</span>¥17,000
         </div>
       </section>
+      <p className="hint sample-person">
+        れんの立場で、二次会までの精算を確認できます。
+      </p>
+      <Settlement
+        title="友だちと忘年会（サンプル）"
+        me={people[1]}
+        people={members}
+        settlement={settlement}
+      />
       <section className="panel section">
         <h2>
           <UsersRound />
           精算結果
         </h2>
-        {[...balances(example)].map(([person, amount]) => (
+        {[...net].map(([person, amount]) => (
           <div className="line" key={person}>
-            <strong>{person}</strong>
+            <strong>
+              {person}
+              {person === people[1] ? "（自分）" : ""}
+            </strong>
             <small>{amount > 0 ? "受け取り" : "支払い"}</small>
             <b>¥{Math.abs(amount).toLocaleString("ja-JP")}</b>
           </div>

@@ -1,9 +1,8 @@
 import { createBrowserClient } from "./supabase/client";
 import type { Allocation, RoundingMode } from "./calculation/allocation";
 import type { Unit } from "./calculation/types";
-
-export const uuid =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { uuid } from "./uuid";
+import type { EventSnapshot } from "./supabase/event-snapshot";
 
 let browser: ReturnType<typeof createBrowserClient> | undefined;
 export function db() {
@@ -171,28 +170,29 @@ export async function loadEvents() {
 export async function loadEvent(id: string) {
   const unavailable =
     "イベントを開けません。参加したブラウザで開くか、招待リンクから参加してください。";
-  if (!uuid.test(id) || !(await hasSession()))
-    throw new EventError(unavailable);
-  const [{ data, error }, identity] = await Promise.all([
-    db()
-      .from("events")
-      .select(
-        "id,title,invite_code,closed_at,created_at,version,groups(id,name),members(id,display_name,seat,left_at,group_id),rounds(id,name,position,round_members(member_id),expenses(id,slot,title,total_yen,rounding_unit,rounding_mode,remainder_member_id,payments(member_id,yen),allocations(member_id,yen,weight,fixed_yen)))",
-      )
-      .eq("id", id)
-      .maybeSingle(),
-    db().rpc("my_member_id", { p_event: id }),
-  ]);
+  if (!uuid.test(id)) throw new EventError(unavailable);
+  const {
+    data: { session },
+    error,
+  } = await db().auth.getSession();
   handleError(error);
-  handleError(identity.error);
-  if (!data || !identity.data) throw new EventError(unavailable);
+  if (!session) throw new EventError(unavailable);
+  const response = await fetch("/api/event?id=" + id, {
+    headers: { Authorization: "Bearer " + session.access_token },
+    cache: "no-store",
+    redirect: "error",
+  });
+  if ([401, 403, 404].includes(response.status))
+    throw new EventError(unavailable);
+  if (!response.ok) throw new Error("event_load_failed");
+  const data: EventSnapshot = await response.json();
   const members = data.members
     .map((member) => ({
       ...member,
       group: data.groups.find((g) => g.id === member.group_id)?.name ?? "",
       label:
         member.display_name +
-        (member.id === identity.data
+        (member.id === data.me
           ? "（自分）"
           : data.members.some(
                 (m) =>
@@ -204,7 +204,6 @@ export async function loadEvent(id: string) {
     .sort((a, b) => a.seat - b.seat);
   return {
     ...data,
-    me: identity.data,
     members: members.filter((m) => !m.left_at),
     allMembers: members,
     rounds: data.rounds

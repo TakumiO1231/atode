@@ -11,6 +11,7 @@ import {
   UserRoundPlus,
   Smartphone,
   ClipboardPenLine,
+  ArrowRightLeft,
 } from "lucide-react";
 
 export function Header() {
@@ -58,8 +59,15 @@ export function Header() {
           <p>
             前回と同じブラウザでホームを開きます。サイトデータを消すと参加情報を引き継げません。
           </p>
+          <h3>
+            <ArrowRightLeft />
+            精算する
+          </h3>
+          <p>
+            「会計を追加」で立替額と負担する人を入力します。二次会は「次の会を追加」から参加者を選びます。
+          </p>
           <p className="callout">
-            「会計を追加」から立替額と負担する人を入力します。二次会は「次の会を追加」から参加者を選べます。
+            「送金の内訳」で相手と金額を確認できます。「全員分」から精算結果をコピーできます。アプリからお金は送られません。
             <Link
               className="underline"
               href="/sample"

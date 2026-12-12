@@ -1,0 +1,160 @@
+.section.settlement {
+  padding-bottom: 16px;
+}
+.section.settlement h2 small {
+  color: #106349;
+  background: var(--light);
+  font-size: 12px;
+  font-weight: 670;
+  padding: 4px 10px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.transfer-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  gap: 4px;
+  background: #eef3ee;
+  border-radius: 12px;
+  margin-bottom: 9px;
+}
+.transfer-switch button {
+  color: #536e61;
+  font-size: 14px;
+  font-weight: 650;
+  min-height: 42px;
+  border-radius: 9px;
+}
+.transfer-switch button[aria-pressed="true"] {
+  background: white;
+  color: var(--accent);
+  box-shadow: 0 1px 4px #14362516;
+}
+.transfer-switch button:focus-visible {
+  outline-offset: 1px;
+}
+.transfer-own,
+.transfer-rows li,
+.transfer-names,
+.transfer-person,
+.no-transfers {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.transfer-own,
+.transfer-rows li {
+  font-size: 15px;
+  font-weight: 640;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.transfer-own {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--muted);
+  padding: 6px 0 10px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+.transfer-own strong {
+  font-size: 24px;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+.transfer-rows li {
+  min-height: 49px;
+  padding: 11px 0;
+}
+.transfer-rows li + li {
+  border-top: 1px solid var(--line);
+}
+.transfer-rows strong {
+  font-weight: 740;
+  white-space: nowrap;
+}
+.transfer-person,
+.transfer-names {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.transfer-names svg,
+.transfer-person svg {
+  color: var(--accent);
+}
+.transfer-person small {
+  color: var(--muted);
+  margin-left: 3px;
+  font-size: 13px;
+  font-weight: 520;
+}
+.transfer-rows .transfer-names {
+  gap: 9px;
+}
+.copy-plan {
+  margin: 4px auto 0;
+  gap: 7px;
+  justify-content: center;
+  width: 100%;
+  border-radius: 10px;
+  background: #eef8f3;
+}
+.settlement textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-top: 8px;
+  padding: 10px;
+  font-size: 16px;
+  resize: vertical;
+}
+.no-transfers,
+.approximate {
+  font-size: 13px;
+  font-weight: 550;
+  background: #eff8f1;
+  line-height: 1.7;
+  margin: 16px 0 5px;
+  padding: 12px;
+  border-radius: 10px;
+}
+.approximate {
+  color: #804212;
+  background: #fff2db;
+  margin: 10px 0 15px;
+}
+.sample-person {
+  text-align: center;
+  margin-top: 14px;
+}
+@media (max-width: 560px) {
+  .transfer-rows li {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .transfer-rows .transfer-names {
+    gap: 6px;
+  }
+  .transfer-own strong {
+    font-size: 22px;
+  }
+  .transfer-switch button {
+    min-height: 40px;
+  }
+}
+@media (max-width: 360px) {
+  .section.settlement h2 small {
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+  .transfer-person small {
+    font-size: 12px;
+  }
+  .transfer-rows li {
+    flex-wrap: wrap;
+  }
+  .transfer-rows li strong {
+    margin-left: auto;
+  }
+}

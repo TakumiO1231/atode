@@ -23,7 +23,7 @@ import {
   type Bill,
 } from "@/lib/events";
 import { Busy, Problem } from "./shell";
-import { balances } from "@/lib/calculation/balance";
+import { Settlement } from "./settlement";
 import { BillForm } from "./bill-form";
 import { RoundForm, GroupForm } from "./ledger-sheet";
 
@@ -34,19 +34,10 @@ type Editor = { event: EventDetails } & (
 );
 const yen = (n: number) => "¥" + Math.abs(n).toLocaleString("ja-JP");
 
-function BalanceList({ event, bills }: { event: EventDetails; bills: Bill[] }) {
-  const entry = ({ member_id, yen }: { member_id: string; yen: number }) => ({
-    memberId: member_id,
-    yen,
-  });
-  const net = balances(
-    bills.map((bill) => ({
-      payments: bill.payments.map(entry),
-      allocations: bill.allocations.map(entry),
-    })),
-  );
+function BalanceList({ event }: { event: EventDetails }) {
+  const { net } = event.settlement;
   const people = event.allMembers
-    .filter((m) => !m.left_at || net.get(m.id))
+    .filter((m) => !m.left_at || net[m.id])
     .sort((a, b) => Number(b.id === event.me) - Number(a.id === event.me));
   return (
     <section className="panel section balances">
@@ -56,7 +47,7 @@ function BalanceList({ event, bills }: { event: EventDetails; bills: Bill[] }) {
       </h2>
       <ul>
         {people.map((m) => {
-          const value = net.get(m.id) ?? 0;
+          const value = net[m.id] ?? 0;
           return (
             <li key={m.id} className={m.id === event.me ? "own" : ""}>
               <span>{m.label}</span>
@@ -142,6 +133,7 @@ export function EventView({ id }: { id: string }) {
   const [event, setEvent] = useState<EventDetails>();
   const [error, setError] = useState("");
   const [editor, setEditor] = useState<Editor>();
+  const [updating, setUpdating] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -153,6 +145,7 @@ export function EventView({ id }: { id: string }) {
         const latest = await loadEvent(id);
         if (!alive || request !== sequence) return;
         setEvent(latest);
+        setUpdating(false);
         setError("");
         if (!channel) {
           channel = db()
@@ -165,7 +158,12 @@ export function EventView({ id }: { id: string }) {
                 table: "events",
                 filter: "id=eq." + id,
               },
-              () => void refresh(),
+              () => {
+                if (alive) {
+                  setUpdating(true);
+                  void refresh();
+                }
+              },
             )
             .subscribe((status) => {
               if (status === "SUBSCRIBED" && alive) void refresh();
@@ -204,6 +202,7 @@ export function EventView({ id }: { id: string }) {
   const names = new Map(event.allMembers.map((m) => [m.id, m.label]));
   function onClose(saved: boolean) {
     setEditor(undefined);
+    if (saved) setUpdating(true);
     if (saved || error) retry();
   }
   const stale = event.version !== editor?.event.version;
@@ -241,7 +240,23 @@ export function EventView({ id }: { id: string }) {
         )}
         {editable && !canAdd && <p>会計の上限（50件）に達しました。</p>}
       </section>
-      {bills.length > 0 && <BalanceList bills={bills} event={event} />}
+      {!error &&
+        (updating ? (
+          <Busy />
+        ) : (
+          bills.length > 0 && (
+            <>
+              <Settlement
+                key={event.version}
+                title={event.title}
+                settlement={event.settlement}
+                people={event.allMembers}
+                me={event.me}
+              />
+              <BalanceList event={event} />
+            </>
+          )
+        ))}
       <section className="panel section ledger-list">
         <h2>
           <ReceiptText />
