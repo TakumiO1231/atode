@@ -1,0 +1,494 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      allocations: {
+        Row: {
+          event_id: string
+          expense_id: string
+          member_id: string
+          round_id: string
+          yen: number
+        }
+        ComputedFields: never
+        Insert: {
+          event_id: string
+          expense_id: string
+          member_id: string
+          round_id: string
+          yen: number
+        }
+        Update: {
+          event_id?: string
+          expense_id?: string
+          member_id?: string
+          round_id?: string
+          yen?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "allocations_event_id_round_id_expense_id_fkey"
+            columns: ["event_id", "round_id", "expense_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["event_id", "round_id", "id"]
+          },
+          {
+            foreignKeyName: "allocations_event_id_round_id_member_id_fkey"
+            columns: ["event_id", "round_id", "member_id"]
+            isOneToOne: false
+            referencedRelation: "round_members"
+            referencedColumns: ["event_id", "round_id", "member_id"]
+          },
+        ]
+      }
+      audit_logs: {
+        Row: {
+          action: string
+          actor_member_id: string | null
+          created_at: string
+          event_id: string
+          id: string
+          summary: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_member_id?: string | null
+          created_at?: string
+          event_id: string
+          id?: string
+          summary: string
+        }
+        Update: {
+          action?: string
+          actor_member_id?: string | null
+          created_at?: string
+          event_id?: string
+          id?: string
+          summary?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_logs_event_id_actor_member_id_fkey"
+            columns: ["event_id", "actor_member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["event_id", "id"]
+          },
+          {
+            foreignKeyName: "audit_logs_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      events: {
+        Row: {
+          closed_at: string | null
+          created_at: string
+          id: string
+          title: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string | null
+          created_at?: string
+          id?: string
+          title: string
+          version?: number
+        }
+        Update: {
+          closed_at?: string | null
+          created_at?: string
+          id?: string
+          title?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      expenses: {
+        Row: {
+          created_at: string
+          event_id: string
+          id: string
+          remainder_member_id: string | null
+          round_id: string
+          rounding_unit: number
+          slot: number
+          title: string
+          total_yen: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_id: string
+          id?: string
+          remainder_member_id?: string | null
+          round_id: string
+          rounding_unit?: number
+          slot: number
+          title: string
+          total_yen: number
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          id?: string
+          remainder_member_id?: string | null
+          round_id?: string
+          rounding_unit?: number
+          slot?: number
+          title?: string
+          total_yen?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expenses_event_id_round_id_fkey"
+            columns: ["event_id", "round_id"]
+            isOneToOne: false
+            referencedRelation: "rounds"
+            referencedColumns: ["event_id", "id"]
+          },
+          {
+            foreignKeyName: "expenses_event_id_round_id_remainder_member_id_fkey"
+            columns: ["event_id", "round_id", "remainder_member_id"]
+            isOneToOne: false
+            referencedRelation: "round_members"
+            referencedColumns: ["event_id", "round_id", "member_id"]
+          },
+        ]
+      }
+      groups: {
+        Row: {
+          event_id: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_id: string
+          id?: string
+          name: string
+        }
+        Update: {
+          event_id?: string
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "groups_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      members: {
+        Row: {
+          display_name: string
+          event_id: string
+          group_id: string | null
+          id: string
+          joined_at: string
+          left_at: string | null
+          seat: number
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          display_name: string
+          event_id: string
+          group_id?: string | null
+          id?: string
+          joined_at?: string
+          left_at?: string | null
+          seat: number
+          user_id?: string | null
+        }
+        Update: {
+          display_name?: string
+          event_id?: string
+          group_id?: string | null
+          id?: string
+          joined_at?: string
+          left_at?: string | null
+          seat?: number
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "members_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "members_event_id_group_id_fkey"
+            columns: ["event_id", "group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["event_id", "id"]
+          },
+        ]
+      }
+      payments: {
+        Row: {
+          event_id: string
+          expense_id: string
+          member_id: string
+          round_id: string
+          yen: number
+        }
+        ComputedFields: never
+        Insert: {
+          event_id: string
+          expense_id: string
+          member_id: string
+          round_id: string
+          yen: number
+        }
+        Update: {
+          event_id?: string
+          expense_id?: string
+          member_id?: string
+          round_id?: string
+          yen?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_event_id_round_id_expense_id_fkey"
+            columns: ["event_id", "round_id", "expense_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["event_id", "round_id", "id"]
+          },
+          {
+            foreignKeyName: "payments_event_id_round_id_member_id_fkey"
+            columns: ["event_id", "round_id", "member_id"]
+            isOneToOne: false
+            referencedRelation: "round_members"
+            referencedColumns: ["event_id", "round_id", "member_id"]
+          },
+        ]
+      }
+      round_members: {
+        Row: {
+          event_id: string
+          member_id: string
+          round_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_id: string
+          member_id: string
+          round_id: string
+        }
+        Update: {
+          event_id?: string
+          member_id?: string
+          round_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "round_members_event_id_member_id_fkey"
+            columns: ["event_id", "member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["event_id", "id"]
+          },
+          {
+            foreignKeyName: "round_members_event_id_round_id_fkey"
+            columns: ["event_id", "round_id"]
+            isOneToOne: false
+            referencedRelation: "rounds"
+            referencedColumns: ["event_id", "id"]
+          },
+        ]
+      }
+      rounds: {
+        Row: {
+          event_id: string
+          id: string
+          name: string
+          position: number
+        }
+        ComputedFields: never
+        Insert: {
+          event_id: string
+          id?: string
+          name: string
+          position: number
+        }
+        Update: {
+          event_id?: string
+          id?: string
+          name?: string
+          position?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rounds_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
