@@ -1,5 +1,7 @@
 import { Back } from "@/components/shell";
 import { EventView } from "@/components/event-view";
+export const preferredRegion = "hnd1";
+
 export const metadata = { title: "イベント詳細" };
 export default async function EventPage({
   params,
