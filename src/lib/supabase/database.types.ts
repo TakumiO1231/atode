@@ -64,7 +64,9 @@ export type Database = {
         Row: {
           action: string
           actor_member_id: string | null
+          changes: NonNullable<Json>
           created_at: string
+          entry_no: number
           event_id: string
           id: string
           summary: string
@@ -73,7 +75,9 @@ export type Database = {
         Insert: {
           action: string
           actor_member_id?: string | null
+          changes?: NonNullable<Json>
           created_at?: string
+          entry_no: number
           event_id: string
           id?: string
           summary: string
@@ -81,7 +85,9 @@ export type Database = {
         Update: {
           action?: string
           actor_member_id?: string | null
+          changes?: NonNullable<Json>
           created_at?: string
+          entry_no?: number
           event_id?: string
           id?: string
           summary?: string
@@ -403,6 +409,10 @@ export type Database = {
           p_version: number
         }
         Returns: string
+      }
+      set_event_closed: {
+        Args: { p_closed: boolean; p_event: string; p_version: number }
+        Returns: undefined
       }
       set_groups: {
         Args: { p_event: string; p_groups: Json; p_version: number }

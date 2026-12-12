@@ -272,3 +272,12 @@ export async function setGroups(
   });
   handleError(error);
 }
+
+export async function setEventClosed(event: EventDetails, closed: boolean) {
+  const { error } = await db().rpc("set_event_closed", {
+    p_event: event.id,
+    p_version: event.version,
+    p_closed: closed,
+  });
+  handleError(error);
+}

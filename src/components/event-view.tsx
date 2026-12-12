@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import {
   Check,
   ChevronRight,
+  History,
+  LockKeyhole,
+  LockKeyholeOpen,
   Plus,
   Wallet,
   Settings2,
@@ -23,12 +26,17 @@ import {
   type Bill,
 } from "@/lib/events";
 import { Busy, Problem } from "./shell";
+import { EventHistory, StatusForm, BillDetails } from "./event-activity";
+import { historyTime } from "@/lib/history";
 import { Settlement } from "./settlement";
 import { BillForm } from "./bill-form";
 import { RoundForm, GroupForm } from "./ledger-sheet";
 
 type Editor = { event: EventDetails } & (
   | { kind: "bill"; round: Round; bill?: Bill }
+  | { kind: "history" }
+  | { kind: "status" }
+  | { kind: "receipt"; round: Round; bill: Bill }
   | { kind: "groups" }
   | { kind: "round" }
 );
@@ -78,7 +86,9 @@ function InviteButtons({ event }: { event: EventDetails }) {
     try {
       if (share && navigator.share) {
         await navigator.share({
-          text: "「" + event.title + "」の割り勘に参加しよう！",
+          text: event.closed_at
+            ? "「" + event.title + "」の精算結果を確認してください。"
+            : "「" + event.title + "」の割り勘に参加しよう！",
           url,
         });
       } else {
@@ -107,7 +117,9 @@ function InviteButtons({ event }: { event: EventDetails }) {
           ) : (
             <>
               <Copy />
-              招待リンクをコピー
+              {event.closed_at
+                ? "参加者用リンクをコピー"
+                : "招待リンクをコピー"}
             </>
           )}
         </button>
@@ -123,7 +135,9 @@ function InviteButtons({ event }: { event: EventDetails }) {
         </label>
       )}
       <p className="hint">
-        リンクを知っている人が参加できます。参加者だけに送ってください。
+        {event.closed_at
+          ? "終了中は参加済みのブラウザから開けます。再開すると、このリンクから新規参加もできます。"
+          : "リンクを知っている人が参加できます。参加者だけに送ってください。"}
       </p>
     </>
   );
@@ -203,7 +217,7 @@ export function EventView({ id }: { id: string }) {
   function onClose(saved: boolean) {
     setEditor(undefined);
     if (saved) setUpdating(true);
-    if (saved || error) retry();
+    if (saved || error || editor?.kind === "status") retry();
   }
   const stale = event.version !== editor?.event.version;
   return (
@@ -221,7 +235,9 @@ export function EventView({ id }: { id: string }) {
           </button>
         </div>
         <p>
-          {event.closed_at ? "終了済み" : event.members.length + "人が参加中"}
+          {event.closed_at
+            ? "終了済み　·　" + event.members.length + "人"
+            : event.members.length + "人が参加中"}
           　·　会計 {bills.length}件
         </p>
         <div className="amount">
@@ -239,7 +255,39 @@ export function EventView({ id }: { id: string }) {
           </button>
         )}
         {editable && !canAdd && <p>会計の上限（50件）に達しました。</p>}
+        {event.closed_at && (
+          <p className="closed-info">
+            <LockKeyhole size={15} />
+            {historyTime(event.closed_at)} 終了（日本時間）
+          </p>
+        )}
       </section>
+      <div className="activity-actions">
+        <button
+          type="button"
+          onClick={() => setEditor({ kind: "history", event })}
+        >
+          <History size={17} />
+          変更履歴
+        </button>
+        <button
+          type="button"
+          disabled={updating || !!error}
+          onClick={() => setEditor({ kind: "status", event })}
+        >
+          {editable ? (
+            <>
+              <LockKeyhole size={16} />
+              イベントを終了
+            </>
+          ) : (
+            <>
+              <LockKeyholeOpen size={16} />
+              イベントを再開
+            </>
+          )}
+        </button>
+      </div>
       {!error &&
         (updating ? (
           <Busy />
@@ -249,6 +297,7 @@ export function EventView({ id }: { id: string }) {
               <Settlement
                 key={event.version}
                 title={event.title}
+                closed={!!event.closed_at}
                 settlement={event.settlement}
                 people={event.allMembers}
                 me={event.me}
@@ -286,10 +335,13 @@ export function EventView({ id }: { id: string }) {
               round.expenses.map((bill) => (
                 <button
                   key={bill.id}
-                  disabled={!editable}
                   className="bill-row"
                   onClick={() =>
-                    setEditor({ kind: "bill", event, round, bill })
+                    setEditor(
+                      editable
+                        ? { kind: "bill", event, round, bill }
+                        : { kind: "receipt", event, round, bill },
+                    )
                   }
                 >
                   <span>
@@ -302,7 +354,7 @@ export function EventView({ id }: { id: string }) {
                     </small>
                   </span>
                   <b>{yen(bill.total_yen)}</b>
-                  {editable && <ChevronRight size={17} />}
+                  <ChevronRight size={17} />
                 </button>
               ))
             )}
@@ -335,18 +387,31 @@ export function EventView({ id }: { id: string }) {
           ))}
         </ul>
         {editable && (
-          <>
-            <button
-              className="text-action set-groups"
-              onClick={() => setEditor({ kind: "groups", event })}
-            >
-              <Settings2 size={16} />
-              グループを設定
-            </button>
-            <InviteButtons event={event} />
-          </>
+          <button
+            className="text-action set-groups"
+            onClick={() => setEditor({ kind: "groups", event })}
+          >
+            <Settings2 size={16} />
+            グループを設定
+          </button>
         )}
+        <InviteButtons key={String(editable)} event={event} />
       </section>
+      {editor?.kind === "history" && (
+        <EventHistory event={event} onClose={onClose} />
+      )}
+      {editor?.kind === "status" && (
+        <StatusForm event={editor.event} onClose={onClose} stale={stale} />
+      )}
+      {editor?.kind === "receipt" && (
+        <BillDetails
+          event={editor.event}
+          onClose={onClose}
+          stale={stale}
+          round={editor.round}
+          bill={editor.bill}
+        />
+      )}
       {editor?.kind === "bill" && (
         <BillForm
           event={editor.event}

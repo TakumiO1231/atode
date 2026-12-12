@@ -3,6 +3,7 @@ import "@fontsource-variable/noto-sans-jp";
 import "./globals.css";
 import "./ledger.css";
 import "./settlement.css";
+import "./activity.css";
 import { Header } from "@/components/shell";
 export const metadata = {
   title: { default: "atode. | みんなの割り勘", template: "%s | atode." },

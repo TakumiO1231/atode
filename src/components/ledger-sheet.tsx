@@ -16,17 +16,17 @@ export function LedgerSheet({
   onClose,
   children,
   disabled = false,
-  stale,
+  stale = false,
   save,
 }: {
   heading: string;
-  button: string;
   children: ReactNode;
   disabled?: boolean;
-  stale: boolean;
   onClose: EditorProps["onClose"];
-  save: () => Promise<void>;
-}) {
+} & (
+  | { button: string; save: () => Promise<void>; stale: boolean }
+  | { button?: never; save?: never; stale?: boolean }
+)) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -49,7 +49,7 @@ export function LedgerSheet({
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          if (lock.current || disabled || stale) return;
+          if (!save || lock.current || disabled || stale) return;
           lock.current = true;
           setSaving(true);
           setError("");
@@ -77,36 +77,40 @@ export function LedgerSheet({
         <div className="sheet-body">
           <fieldset disabled={saving}>{children}</fieldset>
         </div>
-        <footer>
-          {stale && !saving ? (
-            <p role="alert" className="problem">
-              ほかの人が更新しました。閉じて最新の内容を確認してください。
-            </p>
-          ) : (
-            error && (
+        {(save || stale) && (
+          <footer>
+            {stale && !saving ? (
               <p role="alert" className="problem">
-                {error}
+                ほかの人が更新しました。閉じて最新の内容を確認してください。
               </p>
-            )
-          )}
-          <button
-            type="submit"
-            className="primary"
-            disabled={disabled || stale || saving}
-          >
-            {saving ? (
-              <>
-                <LoaderCircle className="spin" />
-                保存中…
-              </>
             ) : (
-              <>
-                <Check />
-                {button}
-              </>
+              error && (
+                <p role="alert" className="problem">
+                  {error}
+                </p>
+              )
             )}
-          </button>
-        </footer>
+            {save && (
+              <button
+                type="submit"
+                className="primary"
+                disabled={disabled || stale || saving}
+              >
+                {saving ? (
+                  <>
+                    <LoaderCircle className="spin" />
+                    保存中…
+                  </>
+                ) : (
+                  <>
+                    <Check />
+                    {button}
+                  </>
+                )}
+              </button>
+            )}
+          </footer>
+        )}
       </form>
     </dialog>
   );

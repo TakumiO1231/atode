@@ -12,6 +12,7 @@ import {
   Smartphone,
   ClipboardPenLine,
   ArrowRightLeft,
+  History,
 } from "lucide-react";
 
 export function Header() {
@@ -65,6 +66,13 @@ export function Header() {
           </h3>
           <p>
             「会計を追加」で立替額と負担する人を入力します。二次会は「次の会を追加」から参加者を選びます。
+          </p>
+          <h3>
+            <History />
+            変更を確認する
+          </h3>
+          <p>
+            「変更履歴」で誰が何を変えたか確認できます。イベントを終了すると閲覧のみになり、参加者は誰でも再開できます。
           </p>
           <p className="callout">
             「送金の内訳」で相手と金額を確認できます。「全員分」から精算結果をコピーできます。アプリからお金は送られません。

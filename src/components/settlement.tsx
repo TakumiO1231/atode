@@ -15,6 +15,7 @@ import type { TransferPlan } from "@/lib/calculation/transfers";
 type Person = { id: string; display_name: string; seat: number };
 type Props = {
   title: string;
+  closed?: boolean;
   me: string;
   people: Person[];
   settlement: TransferPlan & { net: Record<string, number> };
@@ -72,7 +73,7 @@ function CopyPlan({ text }: { text: string }) {
   );
 }
 
-export function Settlement({ title, me, people, settlement }: Props) {
+export function Settlement({ title, me, people, settlement, closed }: Props) {
   const [all, setAll] = useState(false);
   const { net, transfers, optimal } = settlement;
   const mine = transfers.filter((t) => t.from === me || t.to === me);
@@ -88,7 +89,10 @@ export function Settlement({ title, me, people, settlement }: Props) {
   );
   const count = transfers.length;
   const copyText = [
-    "【" + title + "】精算結果",
+    "【" +
+      title +
+      "】精算結果" +
+      (closed === undefined ? "" : closed ? "（終了時点）" : "（暫定）"),
     ...transfers.map(
       (t) => names.get(t.from) + " → " + names.get(t.to) + "　" + yen(t.yen),
     ),
