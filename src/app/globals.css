@@ -1,0 +1,6 @@
+@import "tailwindcss";
+body {
+  background: #f5f5ec;
+  color: #153f38;
+  font-family: Arial, "Hiragino Sans", sans-serif;
+}
