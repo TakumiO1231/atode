@@ -85,6 +85,16 @@ $$;
 reset role;
 update public.members set left_at=clock_timestamp() where event_id=current_setting('atode.test_event')::uuid
   and user_id='60000000-0000-4000-8000-000000000003';
+-- 過去に参加した103件を同じ作成日時で用意し、短時間の参加制限とは独立して検証する。
+with seeded as (
+  insert into public.events(title) select '会食'||n from generate_series(1,103) n returning id
+), people as (
+  insert into public.members(event_id,user_id,seat,display_name,joined_at)
+    select id,'60000000-0000-4000-8000-000000000004',1,'はる',now()-interval '1 day'
+    from seeded returning event_id,id
+)
+insert into public.audit_logs(event_id,actor_member_id,action,summary)
+  select event_id,id,'event_created','イベントを作成しました' from people;
 set local role authenticated;
 do $$
 declare
@@ -101,9 +111,6 @@ begin
 
   -- 同じ作成日時のイベントを複数ページで取得する。
   perform set_config('request.jwt.claim.sub','60000000-0000-4000-8000-000000000004',true);
-  for i in 1..103 loop
-    perform public.create_event(gen_random_uuid(),'会食'||i,'はる');
-  end loop;
   if (select count(*) from public.my_event_summaries())<>101 then raise exception '取得上限が不正'; end if;
   select id,created_at into strict cursor_id,cursor_time from public.my_event_summaries()
     order by created_at desc,id desc offset 99 limit 1;

@@ -67,6 +67,8 @@ export function sampleEvent(): Sample {
     closed_at: null,
     created_at: "2026-01-01T00:00:00Z",
     invite_code: "",
+    invite_paused: false,
+    creator: [{ actor_member_id: members[0].id }],
     version: 1,
     members,
     groups: [],

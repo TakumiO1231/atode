@@ -115,6 +115,7 @@ export type Database = {
           created_at: string
           id: string
           invite_code: string
+          invite_paused: boolean
           title: string
           version: number
         }
@@ -124,6 +125,7 @@ export type Database = {
           created_at?: string
           id?: string
           invite_code?: string
+          invite_paused?: boolean
           title: string
           version?: number
         }
@@ -132,6 +134,7 @@ export type Database = {
           created_at?: string
           id?: string
           invite_code?: string
+          invite_paused?: boolean
           title?: string
           version?: number
         }
@@ -396,6 +399,10 @@ export type Database = {
         }
         Returns: string
       }
+      change_invite: {
+        Args: { p_event: string; p_pause: boolean; p_version: number }
+        Returns: undefined
+      }
       create_event: {
         Args: { p_id: string; p_name: string; p_title: string }
         Returns: string
@@ -406,6 +413,16 @@ export type Database = {
           closed: boolean
           full_event: boolean
           joined_id: string
+          title: string
+        }[]
+      }
+      invite_status: {
+        Args: { p_code: string }
+        Returns: {
+          closed: boolean
+          full_event: boolean
+          joined_id: string
+          paused: boolean
           title: string
         }[]
       }

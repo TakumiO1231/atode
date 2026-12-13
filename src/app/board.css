@@ -636,3 +636,55 @@
     font-size: 13px;
   }
 }
+
+/* 招待は人数が多くてもスクロールせずに共有できる位置に置く。 */
+.invite-panel {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+}
+.invite-panel .invite-actions {
+  margin-top: 0;
+  gap: 8px;
+}
+.invite-panel .invite-actions > :only-child {
+  width: 100%;
+  flex: 1;
+}
+.invite-stopped {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 650;
+  margin-bottom: 12px;
+}
+.invite-manage summary {
+  cursor: pointer;
+  list-style: none;
+}
+.invite-manage summary::-webkit-details-marker {
+  display: none;
+}
+.invite-manage summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg) translateY(-2px);
+}
+.invite-manage[open] summary::after {
+  transform: rotate(225deg) translateY(-2px);
+}
+.invite-manage > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  background: #f3f8f4;
+  padding: 4px 12px;
+  border-radius: 12px;
+}
+.invite-manage button:last-child {
+  color: #9c421e;
+}

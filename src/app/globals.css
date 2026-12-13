@@ -663,3 +663,16 @@ dialog::backdrop {
     animation: none !important;
   }
 }
+
+.verification {
+  padding: 20px;
+  font-weight: 650;
+  text-align: center;
+}
+.verification > div {
+  min-height: 150px;
+  margin-top: 14px;
+}
+.verification button {
+  margin: 8px auto 0;
+}

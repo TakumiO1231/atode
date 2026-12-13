@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import {
-  Check,
   Beer,
   CarTaxiFront,
   Ellipsis,
@@ -18,9 +17,7 @@ import {
   Plus,
   Wallet,
   Settings2,
-  Copy,
   ReceiptText,
-  Share2,
   UsersRound,
   RefreshCw,
 } from "lucide-react";
@@ -42,6 +39,7 @@ import {
 } from "@/lib/bill-input";
 import { historyTime } from "@/lib/history";
 import { nextRoundName } from "@/lib/rounds";
+import { InviteActions, InviteConfirmation } from "./invite-controls";
 import { Settlement } from "./settlement";
 import { BillForm } from "./bill-form";
 import { LedgerSheet, RoundForm, GroupForm } from "./ledger-sheet";
@@ -66,6 +64,7 @@ const RecoverySheet = dynamic(
 type Editor = { event: EventDetails } & (
   | { kind: "bill"; round: Round; bill?: Bill }
   | { kind: "team" | "menu" | "mine" | "all" }
+  | { kind: "invite"; pause: boolean }
   | { kind: "history" }
   | { kind: "recovery" }
   | { kind: "status" }
@@ -103,81 +102,6 @@ function BalanceList({ event }: { event: EventDetails }) {
         })}
       </ul>
     </section>
-  );
-}
-
-function InviteButtons({ event }: { event: EventDetails }) {
-  const [copied, setCopied] = useState(false);
-  const [fallback, setFallback] = useState("");
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 3000);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  async function invite(share: boolean) {
-    const url = location.origin + "/join#" + event.invite_code;
-    try {
-      if (share && navigator.share) {
-        await navigator.share({
-          text: event.closed_at
-            ? "「" + event.title + "」の精算結果を確認してください。"
-            : "「" + event.title + "」の割り勘に参加しよう！",
-          url,
-        });
-      } else {
-        await navigator.clipboard.writeText(url);
-        setCopied(true);
-      }
-      setFallback("");
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") return;
-      setFallback(url);
-    }
-  }
-  return (
-    <>
-      <div className="invite-actions">
-        <button
-          type="button"
-          className="primary"
-          onClick={() => invite(false)}
-          aria-live="polite"
-        >
-          {copied ? (
-            <>
-              <Check />
-              コピーしました
-            </>
-          ) : (
-            <>
-              <Copy />
-              {event.closed_at
-                ? "参加者用リンクをコピー"
-                : "招待リンクをコピー"}
-            </>
-          )}
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => invite(true)}
-        >
-          <Share2 />
-          共有
-        </button>
-      </div>
-      {fallback && (
-        <label className="copy-fallback">
-          このリンクをコピーして送ってください
-          <input readOnly value={fallback} onFocus={(e) => e.target.select()} />
-        </label>
-      )}
-      <p className="hint">
-        {event.closed_at
-          ? "参加済みの方はこのリンクで閲覧・復旧できます。再開すると新規参加もできるので、参加者だけに送ってください。"
-          : "このイベントの全会計を参加者同士で共有します。招待リンクは参加する人だけに送ってください。"}
-      </p>
-    </>
   );
 }
 
@@ -539,7 +463,7 @@ export function EventBoard({
       {editable && (!count || event.members.length === 1) && (
         <button className="people-cta" type="button" onClick={team}>
           <UserRoundPlus size={19} />
-          メンバーを招待
+          {event.invite_paused ? "参加者・招待停止中" : "メンバーを招待"}
         </button>
       )}
       {editable && event.members.length === 1 && (
@@ -600,6 +524,14 @@ export function EventBoard({
           heading={"参加者　" + event.members.length + "人"}
           onClose={onClose}
         >
+          {live && (
+            <InviteActions
+              key={event.invite_code + String(editable)}
+              event={event}
+              disabled={locked}
+              manage={(pause) => setEditor({ kind: "invite", event, pause })}
+            />
+          )}
           <ul className="people">
             {event.members.map((m) => (
               <li key={m.id}>
@@ -611,7 +543,6 @@ export function EventBoard({
               </li>
             ))}
           </ul>
-          {live && <InviteButtons key={String(editable)} event={event} />}
           {onTryInvite && editable && event.members.length < 20 && (
             <button
               type="button"
@@ -635,6 +566,20 @@ export function EventBoard({
             </button>
           )}
         </LedgerSheet>
+      )}
+      {editor?.kind === "invite" && live && (
+        <InviteConfirmation
+          event={editor.event}
+          pause={editor.pause}
+          stale={stale}
+          disabled={locked}
+          onSaveError={retry}
+          onClose={(saved) => {
+            if (saved) live.refresh(editor.event.version + 1);
+            else if (error) retry();
+            team();
+          }}
+        />
       )}
       {editor?.kind === "menu" && (
         <LedgerSheet heading="その他" onClose={onClose}>

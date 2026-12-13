@@ -14,9 +14,12 @@ export async function readEventSnapshot(
     client
       .from("events")
       .select(
-        "id,title,invite_code,closed_at,created_at,version,groups(id,name),members(id,display_name,seat,left_at,group_id),rounds(id,name,position,round_members(member_id),expenses(id,slot,title,total_yen,rounding_unit,rounding_mode,remainder_member_id,payments(member_id,yen),allocations(member_id,yen,weight,fixed_yen)))",
+        "id,title,invite_code,invite_paused,closed_at,created_at,version,creator:audit_logs(actor_member_id),groups(id,name),members(id,display_name,seat,left_at,group_id),rounds(id,name,position,round_members(member_id),expenses(id,slot,title,total_yen,rounding_unit,rounding_mode,remainder_member_id,payments(member_id,yen),allocations(member_id,yen,weight,fixed_yen)))",
       )
       .eq("id", id)
+      // 作成者はイベントの全員に共通。明細と一緒に作成履歴の参加者IDだけを取得する。
+      .eq("creator.action", "event_created")
+      .limit(1, { referencedTable: "creator" })
       .maybeSingle(),
     client.rpc("my_member_id", { p_event: id }),
   ]);

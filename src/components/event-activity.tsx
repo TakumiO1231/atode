@@ -21,6 +21,8 @@ const icons: Record<string, typeof ReceiptText> = {
   event_created: CalendarPlus,
   member_joined: UsersRound,
   member_recovered: ShieldCheck,
+  invite_renewed: ShieldCheck,
+  invite_paused: LockKeyhole,
   round_created: CalendarPlus,
   groups_changed: Settings2,
   event_closed: LockKeyhole,
@@ -57,7 +59,9 @@ export function StatusForm({
       <p className="status-message">
         {closing
           ? "会計の追加・編集と新規参加を停止します。参加者は引き続き会計、精算結果、変更履歴を確認できます。"
-          : "参加者全員が会計を編集できる状態に戻し、招待リンクからの新規参加を受け付けます。"}
+          : event.invite_paused
+            ? "会計を編集できるようにします。新規参加は停止したままです。"
+            : "参加者全員が会計を編集できる状態に戻し、招待リンクからの新規参加を受け付けます。"}
       </p>
       <p className="hint">
         {closing

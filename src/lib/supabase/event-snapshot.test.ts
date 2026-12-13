@@ -13,6 +13,8 @@ function example() {
     id: "example",
     created_at: "2026-01-01T00:00:00Z",
     version: 1,
+    invite_paused: false,
+    creator: [{ actor_member_id: "a" }],
     members,
     rounds: [
       {
@@ -69,6 +71,13 @@ function clientWith(
                 : [],
             );
           }
+          if (
+            !select?.includes("creator:audit_logs(actor_member_id)") ||
+            !select.includes("invite_paused") ||
+            url.searchParams.get("creator.action") !== "eq.event_created" ||
+            url.searchParams.get("creator.limit") !== "1"
+          )
+            return Response.json({}, { status: 400 });
           queries?.push("detail");
           return Response.json(data ? [data] : []);
         }
@@ -90,6 +99,19 @@ test("参加者が違っても会計が同じなら共通の送金案を返す",
   });
   expect(b?.settlement).toEqual(a?.settlement);
 });
+test("会計取得をまとめても作成者と参加者を混同せず、停止状態を共有する", async () => {
+  const read = createLiveEventReader();
+  const data = { ...example(), invite_paused: true };
+  const [guest, host] = await Promise.all([
+    read(clientWith("b", data), "example"),
+    read(clientWith("a", data), "example"),
+  ]);
+  expect(guest?.creator[0].actor_member_id).not.toBe(guest?.me);
+  expect(host?.creator[0].actor_member_id).toBe(host?.me);
+  expect(guest?.invite_paused).toBe(true);
+  expect(host?.invite_paused).toBe(true);
+});
+
 test("非参加者、退出者、取得できないイベントには送金案を返さない", async () => {
   const past = example();
   past.members[0].left_at = "yesterday";

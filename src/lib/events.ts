@@ -59,9 +59,25 @@ function handleError(error: { message: string; code?: string } | null) {
       throw new EventError("このイベントは定員の20人に達しました。");
     case "event_closed":
       throw new EventError("このイベントは終了しました。");
+    case "organizer_only":
+      throw new EventError(
+        "招待リンクを管理できるのはイベントの作成者だけです。",
+      );
+    case "invite_paused":
+      throw new EventError(
+        "新規参加を停止しています。作成者に確認してください。",
+      );
+    case "invite_limited":
+      throw new EventError(
+        "再発行が続いたため、1分ほど待ってからお試しください。",
+      );
+    case "membership_limited":
+      throw new EventError(
+        "作成や参加が続いたため、1分ほど待ってからお試しください。",
+      );
     case "invalid_invite":
       throw new EventError(
-        "招待リンクが無効です。新しいリンクを受け取ってください。",
+        "この招待リンクは使えません。参加者に最新のリンクをもらってください。",
       );
     case "event_conflict":
       throw new EventError(
@@ -70,6 +86,11 @@ function handleError(error: { message: string; code?: string } | null) {
     case "invalid_event_input":
     case "invalid_member_name":
       throw new EventError("入力した名前や文字数を確認してください。");
+  }
+  if (error.code === "captcha_failed") {
+    throw new EventError(
+      "アクセスを確認できませんでした。もう一度お試しください。",
+    );
   }
   if (error.code === "over_request_rate_limit") {
     throw new EventError(
@@ -88,7 +109,21 @@ async function hasSession() {
 let opening: Promise<void> | undefined;
 async function startSession() {
   if (await hasSession()) return;
-  const { error } = await db().auth.signInAnonymously();
+  const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
+  let captchaToken: string | undefined;
+  if (sitekey) {
+    try {
+      const { challenge } = await import("./supabase/turnstile");
+      captchaToken = await challenge(sitekey);
+    } catch {
+      throw new EventError(
+        "アクセスの確認が終わりませんでした。もう一度お試しください。",
+      );
+    }
+  }
+  const { error } = await db().auth.signInAnonymously({
+    options: { captchaToken },
+  });
   handleError(error);
 }
 
@@ -122,24 +157,35 @@ export async function checkInvite(code: string) {
     throw new EventError("招待リンクを最初から最後まで開いてください。");
   await ensureSession();
   const { data, error } = await db()
-    .rpc("invite_info", { p_code: code })
+    .rpc("invite_status", { p_code: code })
     .maybeSingle();
   handleError(error);
   if (!data)
     throw new EventError(
-      "招待リンクが無効です。新しいリンクを受け取ってください。",
+      "この招待リンクは使えません。参加者に最新のリンクをもらってください。",
     );
   // 新規参加を停止していても、既存の参加者が機種変更した場合は復旧できる。
   return {
     code,
     title: data.title,
     joinedId: data.joined_id || null,
-    unavailable: data.closed
-      ? "このイベントは終了しました。"
-      : data.full_event
-        ? "このイベントは定員の20人に達しました。"
-        : null,
+    unavailable: data.paused
+      ? "新規参加は停止中です。参加済みの方は復旧コードで戻れます。"
+      : data.closed
+        ? "このイベントは終了しました。"
+        : data.full_event
+          ? "このイベントは定員の20人に達しました。"
+          : null,
   };
+}
+
+export async function changeInvite(event: EventDetails, pause: boolean) {
+  const { error } = await db().rpc("change_invite", {
+    p_event: event.id,
+    p_version: event.version,
+    p_pause: pause,
+  });
+  handleError(error);
 }
 
 export async function myRecoveryGeneration(id: string) {
