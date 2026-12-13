@@ -15,13 +15,19 @@ import {
   History,
 } from "lucide-react";
 
+export function Brand() {
+  return (
+    <Link className="brand" href="/" aria-label="atode. ホーム">
+      atode<span>.</span>
+    </Link>
+  );
+}
+
 export function Header() {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <header className="container-main topbar">
-      <Link className="brand" href="/" aria-label="atode. ホーム">
-        atode<span>.</span>
-      </Link>
+      <Brand />
       <button className="help" onClick={() => dialog.current?.showModal()}>
         <CircleHelp size={18} />
         使い方
@@ -52,7 +58,7 @@ export function Header() {
             <UserRoundPlus /> 友だちを招待する
           </h3>
           <p>
-            招待リンクを参加者だけに送ります。受け取った人は初回にニックネームを入れて参加します。同じブラウザで次に開くときは入力不要です。
+            画面右上の人数を押し、招待リンクを参加者だけに送ります。受け取った人は初回にニックネームを入れて参加します。同じブラウザで次に開くときは入力不要です。
           </p>
           <p>
             同じイベント内の一次会・二次会は参加者全員が閲覧・編集できます。見せる相手を分けたいときは別のイベントを作ってください。途中参加しても過去の負担額は変わりません。
@@ -71,18 +77,17 @@ export function Header() {
             精算する
           </h3>
           <p>
-            「会計を追加」で金額を入れ、立て替えた人と割り勘する人を確認します。会計名は空欄でも登録できます。二次会は同じ画面で「＋
-            二次会」を選び、帰った人のチェックを外します。
+            「会計を追加」で金額を入れます。払った人は自分、割る人は前回のメンバーと途中参加した人です。帰った人はタップして外します。会計に名前をつけたり、二次会に分けたりするときは入力画面の「…」を開きます。
           </p>
           <h3>
             <History />
             変更を確認する
           </h3>
           <p>
-            「変更履歴」で誰が何を変えたか確認できます。イベントを終了すると閲覧のみになり、参加者は誰でも再開できます。
+            右上の「…」に変更履歴や復旧コードがあります。イベントを終了すると閲覧のみになり、参加者は誰でも再開できます。
           </p>
           <p className="callout">
-            「送金の内訳」で相手と金額を確認できます。「全員分」から精算結果をコピーできます。アプリからお金は送られません。
+            精算額を押すと相手ごとの金額を確認できます。「全員の精算を見る」から結果をコピーできます。アプリからお金は送られません。
             <Link
               className="underline"
               href="/sample"
@@ -123,7 +128,7 @@ export function Problem({
     <div role="alert" className="problem">
       {message}
       {retry && (
-        <button onClick={retry}>
+        <button type="button" onClick={retry}>
           <RotateCw size={16} />
           再読み込み
         </button>

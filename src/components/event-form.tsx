@@ -2,13 +2,9 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  LoaderCircle,
-  UserRoundPlus,
-  CalendarPlus,
-} from "lucide-react";
+import { ArrowRight, LoaderCircle, CalendarPlus } from "lucide-react";
 import { createEvent, joinEvent, explain } from "@/lib/events";
+import { Mascots } from "./mascots";
 import { Problem } from "./shell";
 
 export function EventForm({
@@ -35,7 +31,7 @@ export function EventForm({
       setError(
         !title
           ? "イベント名を入力してください。"
-          : "あなたの名前を入力してください。",
+          : "ニックネームを入力してください。",
       );
       return;
     }
@@ -63,48 +59,49 @@ export function EventForm({
     }
   }
   return (
-    <form className="panel event-form" onSubmit={submit}>
-      <div className="form-symbol">
-        {invite ? <UserRoundPlus /> : <CalendarPlus />}
-      </div>
-      <h1>{invite ? "イベントに参加" : "イベントを作る"}</h1>
+    <form
+      className={invite ? "event-form invitation" : "panel event-form"}
+      onSubmit={submit}
+    >
       {invite ? (
         <>
-          <p className="invite-title">{invite.title}</p>
-          <p className="hint">
-            参加すると、このイベントの会計を最初から閲覧・編集できます。ほかのイベントは共有されません。
-          </p>
+          <Mascots />
+          <h1>{invite.title}</h1>
+          <p className="invited">に招待されています</p>
         </>
       ) : (
-        <label>
-          イベント名
-          <input
-            name="title"
-            type="text"
-            placeholder="例）友だちと忘年会"
-            required
-            maxLength={60}
-            disabled={saving}
-            autoComplete="off"
-          />
-        </label>
+        <>
+          <div className="form-symbol">
+            <CalendarPlus />
+          </div>
+          <h1>イベントを作る</h1>
+          <label>
+            イベント名
+            <input
+              name="title"
+              type="text"
+              placeholder="例）友だちと忘年会"
+              required
+              maxLength={60}
+              disabled={saving}
+              autoComplete="off"
+            />
+          </label>
+        </>
       )}
       <label>
-        あなたの名前
+        ニックネーム
         <input
           name="name"
           type="text"
           placeholder="例）たくみ"
+          aria-label="ニックネーム"
           required
           maxLength={24}
           disabled={saving}
           autoComplete="nickname"
         />
-        <small>
-          {invite
-            ? "ニックネームでOK。次の会計から割り勘に加わります。"
-            : "参加者に表示される名前です。ニックネームでもOK。"}
-        </small>
+        {!invite && <small>参加者に表示されます。</small>}
       </label>
       {error && <Problem message={error} />}
       <button className="primary" disabled={saving}>
@@ -120,6 +117,11 @@ export function EventForm({
           </>
         )}
       </button>
+      {invite && (
+        <p className="hint">
+          このイベントの会計だけを参加者全員で共有・編集できます。参加前の会計での負担は0円です。
+        </p>
+      )}
     </form>
   );
 }

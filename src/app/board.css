@@ -1,0 +1,631 @@
+/* 会計と招待に共通の用紙・アクション */
+.detail {
+  max-width: 480px;
+  width: min(480px, 100% - 44px);
+  padding-bottom: 32px;
+}
+.board-bar,
+.board-bar button,
+.event-title,
+.balance-card,
+.bill-heading,
+.record,
+.view-all,
+.people-cta,
+.history-expand,
+.event-actions button,
+.balance-card span,
+.event-title .tag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.board-bar {
+  height: 78px;
+  margin-right: -9px;
+  gap: 4px;
+}
+.board-bar .brand {
+  font-size: 32px;
+  margin-right: auto;
+  padding-bottom: 3px;
+}
+.board-bar button {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  border-radius: 14px;
+}
+.board-bar .people-count {
+  padding-inline: 10px;
+  gap: 6px;
+}
+.board-bar button:hover,
+.record:hover,
+.event-actions button:hover,
+.history-expand:hover,
+.people-cta:hover,
+.view-all:hover {
+  background: #edf6ef;
+}
+.event-title {
+  justify-content: space-between;
+  margin: 5px 0 16px;
+}
+.event-title .tag {
+  flex: none;
+  gap: 4px;
+}
+.event-title h1 {
+  font-size: clamp(23px, 6.4vw, 28px);
+  line-height: 1.34;
+  letter-spacing: -0.035em;
+}
+.balance-card {
+  width: 100%;
+  min-height: 166px;
+  border-radius: 20px;
+  justify-content: center;
+  flex-direction: column;
+  background: #064937;
+  color: white;
+  padding: 18px 14px;
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 650;
+  text-align: center;
+}
+.balance-card:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.balance-card:enabled:hover {
+  background: #07503c;
+}
+.balance-card strong {
+  font-size: clamp(40px, 14vw, 56px);
+  line-height: 1.18;
+  letter-spacing: -0.052em;
+  font-weight: 840;
+  white-space: nowrap;
+}
+.balance-card strong.long {
+  font-size: clamp(26px, 8.6vw, 41px);
+}
+.balance-card strong.huge {
+  font-size: clamp(21px, 6.7vw, 32px);
+}
+.balance-card span:last-of-type {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  gap: 2px;
+}
+.balance-card small {
+  color: #d1f5db;
+}
+.new-bill,
+.bill-editor .primary,
+.invitation .primary {
+  width: 100%;
+  min-height: 57px;
+  border-radius: 15px;
+  background: var(--accent);
+  font-size: 18px;
+  letter-spacing: 0.01em;
+  font-weight: 740;
+}
+.new-bill {
+  margin-top: 15px;
+}
+.new-bill svg {
+  width: 23px;
+}
+.bill-history {
+  margin-top: 27px;
+}
+.bill-heading {
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.bill-heading h2 {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  font-weight: 750;
+}
+.bill-heading span {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  font-weight: 680;
+}
+.record {
+  width: 100%;
+  min-height: 78px;
+  padding: 12px 0;
+  gap: 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.record strong {
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+.record-symbol {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  background: var(--light);
+}
+.record-symbol svg {
+  fill: #fff;
+}
+.record-symbol .lucide-beer,
+.record-symbol .lucide-car-taxi-front {
+  fill: #ffbf46;
+}
+.record-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 710;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.record-name small {
+  display: block;
+  color: #586d65;
+  font-size: 13px;
+  font-weight: 530;
+  margin-top: 4px;
+}
+.record > svg {
+  color: #55746a;
+  margin-left: -5px;
+}
+.view-all,
+.people-cta,
+.history-expand {
+  width: 100%;
+  justify-content: center;
+  min-height: 55px;
+  color: var(--accent);
+  font-weight: 680;
+  font-size: 15px;
+  margin-top: 9px;
+  border-radius: 14px;
+}
+.history-expand {
+  min-height: 44px;
+  font-size: 14px;
+  margin-top: 2px;
+}
+.history-expand[aria-expanded="true"] svg,
+.split-toggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.solo-hint {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: center;
+  max-width: 27em;
+  margin: 0 auto;
+  text-wrap: balance;
+}
+.event-actions button {
+  width: 100%;
+  min-height: 55px;
+  font-size: 15px;
+  gap: 12px;
+  text-align: left;
+}
+.event-actions button + button {
+  border-top: 1px solid var(--line);
+}
+.event-actions button svg {
+  width: 20px;
+  color: var(--accent);
+}
+.try-join {
+  margin-top: 20px;
+}
+.ledger-sheet .section {
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  margin: 0 0 20px;
+}
+.ledger-sheet .section:last-child {
+  margin-bottom: 0;
+}
+.ledger-sheet .section h2 {
+  font-size: 16px;
+}
+.ledger-sheet .people {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ledger-sheet .people li {
+  min-height: 40px;
+}
+.ledger-sheet .people li div {
+  min-width: 0;
+}
+.ledger-sheet .invite-actions {
+  flex-wrap: wrap;
+}
+.ledger-sheet .invite-actions button {
+  padding-inline: 12px;
+}
+/* 招待リンクを開く */
+.join-screen {
+  text-align: center;
+  max-width: 420px;
+  padding-top: clamp(24px, 7svh, 76px);
+  padding-bottom: 28px;
+}
+.join-screen > .brand {
+  display: inline-block;
+  font-size: 48px;
+  margin-bottom: 16px;
+}
+.invitation .mascots {
+  position: static;
+  transform: none;
+  display: block;
+  max-height: 24svh;
+  width: min(92%, 287px);
+  margin: 5px auto 20px;
+}
+.invitation h1 {
+  font-size: clamp(25px, 7.5vw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.35;
+}
+.invited {
+  font-size: 17px;
+  font-weight: 645;
+  margin-top: 5px;
+}
+.invitation label {
+  margin: clamp(24px, 5svh, 42px) 0 0;
+  text-align: left;
+}
+.invitation input {
+  font-size: 17px;
+  border-color: #a0b6ab;
+  background: var(--paper);
+  padding: 13px 16px;
+  border-radius: 12px;
+}
+.invitation .primary {
+  margin-top: 22px;
+}
+.invitation .hint {
+  text-align: left;
+  text-wrap: pretty;
+  margin-top: 15px;
+  font-size: 13px;
+}
+.invitation .problem {
+  margin-top: 12px;
+}
+.join-screen .recovery-entry {
+  padding: 4px 0;
+}
+.join-screen .recovery-entry button {
+  justify-content: center;
+  margin-top: 4px;
+  gap: 7px;
+}
+.join-screen .recovery-entry svg {
+  width: 16px;
+}
+.join-screen .restore-form,
+.join-screen .restore-result {
+  text-align: left;
+}
+/* 会計の入力 */
+.bill-editor {
+  max-width: 480px;
+  background: var(--paper);
+}
+.bill-editor form {
+  height: min(92dvh, 760px);
+}
+.bill-editor header {
+  position: relative;
+  justify-content: center;
+  min-height: 68px;
+  padding-block: 10px;
+  border: 0;
+}
+.bill-editor header button {
+  position: absolute;
+  left: calc(var(--gutter) - 7px);
+  margin: 0;
+}
+.bill-editor header .bill-settings {
+  left: auto;
+  right: calc(var(--gutter) - 7px);
+  border-radius: 13px;
+}
+.bill-settings[aria-expanded="true"] {
+  background: var(--light);
+}
+.bill-editor h2 {
+  font-size: 21px;
+  letter-spacing: -0.025em;
+}
+.bill-editor footer {
+  border: none;
+}
+.bill-editor .sheet-body {
+  flex: 1;
+  padding-top: 0;
+}
+.bill-options {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #edf6ef;
+  margin-top: 5px;
+}
+.amount-entry,
+.payer-line,
+.split-heading,
+.per-person,
+.split-toggle,
+.choice-mark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.amount-entry {
+  font-weight: 820;
+  line-height: 1.2;
+  letter-spacing: -0.048em;
+  justify-content: center;
+  cursor: text;
+  gap: 4px;
+  min-height: clamp(78px, 14svh, 116px);
+  margin: 8px 0 16px;
+  color: var(--ink);
+}
+.bill-editor .amount-entry input {
+  border: 0;
+  outline: none;
+  padding: 2px 0;
+  margin: 0;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  max-width: calc(100% - 0.8em);
+  font-variant-numeric: tabular-nums;
+  caret-color: #0b9463;
+  border-radius: 0;
+}
+.amount-entry input::placeholder {
+  color: #769086;
+}
+.amount-entry:focus-within {
+  color: #003e30;
+}
+.round-note {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.payer-line,
+.per-person {
+  min-height: 60px;
+  border-block: 1px solid var(--line);
+  font-weight: 710;
+  font-size: 17px;
+  position: relative;
+  justify-content: space-between;
+}
+.payer-line > span,
+.per-person > span {
+  flex: none;
+}
+.payer-line > svg {
+  position: absolute;
+  right: 0;
+  pointer-events: none;
+}
+.bill-editor .payer-line select {
+  padding: 0 24px 0 6px;
+  max-width: 68%;
+  min-height: 48px;
+  border: none;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+  text-align: right;
+  text-align-last: right;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+.split-heading {
+  margin: 15px 0 13px;
+  font-size: 16px;
+  font-weight: 710;
+}
+.split-heading h3 {
+  margin-right: auto;
+  font-size: 17px;
+}
+.split-heading button {
+  min-height: 32px;
+  padding-inline: 5px;
+}
+.bill-editor .selection {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.bill-editor .selection label {
+  min-width: 0;
+  min-height: 53px;
+  position: relative;
+  cursor: pointer;
+  border: none;
+  background: #f0f1ef;
+  border-radius: 13px;
+  font-size: 16px;
+  font-weight: 690;
+  padding: 9px 14px;
+  gap: 10px;
+  color: #626d69;
+}
+.bill-editor .selection input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+}
+.bill-editor .selection label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.bill-editor .selection label:has(:checked) {
+  background: var(--light);
+  color: var(--ink);
+}
+.choice-mark {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid #97a49e;
+  justify-content: center;
+  color: transparent;
+}
+.bill-editor input:checked + .choice-mark {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.per-person {
+  margin-top: 21px;
+}
+.per-person strong {
+  font-size: 23px;
+  color: var(--accent);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.per-person strong.range {
+  font-size: 17px;
+}
+.split-toggle {
+  color: var(--accent);
+  font-size: 15px;
+  min-height: 50px;
+  font-weight: 680;
+  margin-top: 3px;
+  width: 100%;
+}
+.split-toggle svg:last-child {
+  margin-left: auto;
+}
+.method-switch {
+  display: flex;
+  gap: 2px;
+  background: #eff3ef;
+  border-radius: 13px;
+  padding: 4px;
+  margin-bottom: 12px;
+}
+.method-switch button {
+  flex: 1;
+  min-height: 44px;
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--muted);
+  border-radius: 10px;
+}
+.method-switch [aria-pressed="true"] {
+  background: white;
+  color: var(--accent);
+  box-shadow: 0 1px 3px #0001;
+}
+@media (max-width: 560px) {
+  .bill-editor {
+    width: 100%;
+    height: 100dvh;
+    max-width: 100%;
+    max-height: 100dvh;
+    border-radius: 0;
+    margin: 0;
+    --gutter: 22px;
+  }
+  .bill-editor form {
+    height: 100%;
+    max-height: 100dvh;
+  }
+  .bill-editor footer {
+    padding-bottom: calc(19px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 580px) {
+  .bill-editor header {
+    min-height: 48px;
+    padding-block: 2px;
+  }
+  .bill-editor footer {
+    padding-block: 6px;
+  }
+  .amount-entry {
+    min-height: 54px;
+    margin: 0 0 8px;
+  }
+  .payer-line,
+  .per-person {
+    min-height: 50px;
+  }
+}
+@media (max-width: 365px) {
+  .detail {
+    width: calc(100% - 32px);
+  }
+  .record {
+    gap: 8px;
+  }
+  .record-symbol {
+    width: 36px;
+    height: 36px;
+  }
+  .record-name {
+    font-size: 14px;
+  }
+  .record strong {
+    font-size: 16px;
+  }
+  .bill-editor {
+    --gutter: 16px;
+  }
+  .bill-editor .selection label {
+    padding: 8px 10px;
+    gap: 6px;
+    font-size: 15px;
+  }
+  .method-switch button {
+    font-size: 13px;
+  }
+}

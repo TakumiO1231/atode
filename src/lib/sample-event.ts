@@ -84,11 +84,41 @@ export function sampleEvent(): Sample {
   };
 }
 
+// お試しのホーム。一次会後に4人でタクシー代も立て替えた状態。
+export function demoEvent(): Sample {
+  const members = [1, 2, 3, 4].map(sampleMember);
+  members[3].display_name = "りく";
+  const dinner = exampleRound(
+    1,
+    "一次会",
+    members,
+    members[0].id,
+    "居酒屋",
+    12000,
+  );
+  const taxi = exampleRound(
+    2,
+    "一次会",
+    members,
+    members[1].id,
+    "タクシー",
+    2000,
+  );
+  return {
+    ...sampleEvent(),
+    title: "大学の忘年会",
+    members,
+    rounds: [{ ...dinner, expenses: [...dinner.expenses, ...taxi.expenses] }],
+  };
+}
+
 // 途中参加は最新の会の対象者だけに追加し、確定済みの会計はそのままにする。
 export function joinSample(event: Sample, nickname?: string): Sample {
   if (event.closed_at || event.members.length >= 20) return event;
   const person = sampleMember(event.members.length + 1);
   if (nickname?.trim()) person.display_name = nickname.trim();
+  else if (event.members.some((m) => m.display_name === person.display_name))
+    person.display_name = "メンバー" + person.seat;
   return {
     ...event,
     version: event.version + 1,

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Back, Busy, Problem } from "@/components/shell";
+import { Brand, Busy, Problem } from "@/components/shell";
 import { InvitePanel } from "@/components/recovery";
 import { checkInvite, explain } from "@/lib/events";
 
@@ -35,8 +35,8 @@ export default function Join() {
     };
   }, [router]);
   return (
-    <main className="narrow">
-      <Back />
+    <main className="narrow join-screen">
+      <Brand />
       {error ? (
         <Problem message={error} retry={() => location.reload()} />
       ) : invite ? (

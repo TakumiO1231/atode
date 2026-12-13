@@ -1,51 +1,25 @@
 /* イベント全体の精算額と会計一覧 */
-.add-bill,
-.add-round,
 .ledger-sheet .primary {
   width: 100%;
 }
-.add-bill,
-.add-round {
-  margin-top: 18px;
-  overflow-wrap: anywhere;
-}
-.add-bill,
-.add-bill:hover {
-  background: #e1f9e9;
-  color: #085039;
-}
-.add-bill:hover {
-  background: #fff;
-}
-.event-info .round-hint {
-  margin-top: 10px;
-  font-size: 13px;
-  text-align: center;
-}
 .balances li,
-.bill-row,
-.section-heading,
 .text-action,
 .ledger-sheet header,
-.details-toggle,
 .round-label,
-.selection label,
-.switch-payers {
+.selection label {
   display: flex;
   align-items: center;
   gap: 8px;
   overflow-wrap: anywhere;
 }
-.balances li,
-.bill-row {
+.balances li {
   font-size: 15px;
   font-weight: 610;
   min-height: 48px;
   padding: 9px 0;
   font-variant-numeric: tabular-nums;
 }
-.balances li span,
-.bill-row span {
+.balances li span {
   flex: 1;
   min-width: 0;
 }
@@ -64,8 +38,7 @@
   font-size: 17px;
 }
 .balances small,
-.people small,
-.round small {
+.people small {
   font-size: 12px;
   font-weight: 540;
   color: var(--muted);
@@ -81,52 +54,13 @@
 .balances .debit {
   color: #ab4c16;
 }
-.bill-row,
-.section-heading,
-.ledger-sheet header,
-.details-toggle {
+.ledger-sheet header {
   justify-content: space-between;
 }
-.ledger-list .section-heading {
-  background: #f1f5f2;
-  border-radius: 8px;
-  padding: 0 12px;
-  min-height: 42px;
-}
-.ledger-list .round + .round {
-  border: 0;
-  margin-top: 10px;
-  padding: 0;
-}
-.ledger-list h3 small {
-  margin-left: 10px;
-  white-space: nowrap;
-}
-.bill-row {
-  width: 100%;
-  text-align: left;
-  padding: 13px 4px;
-}
-.bill-row b {
-  white-space: nowrap;
-}
-.bill-row:disabled {
-  cursor: default;
-  opacity: 1;
-}
-.bill-row:enabled:hover {
-  color: var(--accent);
-  background: #f8fbf9;
-}
-.bill-row svg {
-  color: var(--muted);
-}
-.bill-row small,
 .people small {
   display: block;
   margin-top: 3px;
 }
-.bill-row + .bill-row,
 .balances li:not(.own) + li {
   border-top: 1px solid var(--line);
 }
@@ -137,17 +71,11 @@
   font-weight: 650;
   gap: 4px;
 }
-.section-heading .text-action {
-  flex-shrink: 0;
-}
 .text-action:hover {
   text-decoration: underline;
 }
 .set-groups {
   margin: 8px 0 0 auto;
-}
-.set-groups + .invite-actions {
-  margin-top: 6px;
 }
 
 /* 会計・グループ・次の会の共通フォーム */
@@ -242,79 +170,14 @@ body:has(.ledger-sheet[open]) {
   background: #fcfdfa;
   font-weight: 490;
 }
-.round-picker {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  padding: 4px;
-  background: #f1f5f2;
-  border-radius: 14px;
-  gap: 5px;
-}
-.round-picker button,
-.round-picker .round-label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  color: var(--accent);
-  font-size: 14px;
-  min-height: 44px;
-  font-weight: 680;
-  gap: 5px;
-  border-radius: 11px;
-  transition: background 0.15s;
-}
-.round-picker [aria-pressed="true"],
-.round-picker [data-selected="true"] {
-  background: white;
-  box-shadow: 0 1px 4px #1e453721;
-  color: var(--ink);
-}
-.round-picker .round-label select {
-  appearance: none;
-  background: transparent;
-  text-align: center;
-  text-overflow: ellipsis;
-  margin: 0;
-  padding: 6px 26px 6px 6px;
-  border: none;
-  font-weight: 680;
-  font-size: 16px;
-  cursor: pointer;
-}
-.round-picker .round-label svg {
-  position: absolute;
-  right: 7px;
-  pointer-events: none;
-}
-.attendance {
-  margin: 16px 0;
-}
-.attendance .hint {
-  margin: 3px 0 7px;
-  line-height: 1.6;
-}
-.ledger-sheet .total-input {
-  font-size: 24px;
-  font-weight: 710;
-  letter-spacing: -0.02em;
-  padding-block: 7px;
-}
-.ledger-sheet .section-heading {
-  margin-top: 10px;
-}
 .ledger-sheet h3,
 .field {
   font-weight: 690;
 }
-.switch-payers,
 .selection label {
   font-weight: 570;
   cursor: pointer;
   min-height: 44px;
-}
-.switch-payers {
-  font-size: 13px;
 }
 .ledger-sheet input[type="checkbox"] {
   width: 17px;
@@ -365,19 +228,6 @@ body:has(.ledger-sheet[open]) {
 .person-input input[inputmode="numeric"],
 .weights input {
   text-align: right;
-}
-.details-toggle {
-  margin-top: 18px;
-  width: 100%;
-  min-height: 51px;
-  border-block: 1px solid var(--line);
-  color: var(--accent);
-  font-weight: 680;
-  text-align: left;
-  font-size: 14px;
-}
-.details-toggle[aria-expanded="true"] svg {
-  transform: rotate(180deg);
 }
 .advanced {
   margin: 10px 0 18px;
@@ -460,13 +310,7 @@ body:has(.ledger-sheet[open]) {
   .ledger-sheet .primary {
     min-height: 49px;
   }
-  .add-bill,
-  .add-round {
-    min-height: 48px;
-    font-size: 15px;
-  }
   .balances li,
-  .bill-row,
   .breakdown {
     font-size: 14px;
   }
@@ -478,14 +322,7 @@ body:has(.ledger-sheet[open]) {
   .ledger-sheet {
     --gutter: 14px;
   }
-  .ledger-sheet .section-heading {
-    font-size: 13px;
-  }
   .selection label,
-  .switch-payers {
-    font-size: 12px;
-    gap: 5px;
-  }
   .weights,
   .breakdown {
     gap: 5px;
@@ -496,9 +333,6 @@ body:has(.ledger-sheet[open]) {
   }
   .preview {
     padding: 13px;
-  }
-  .add-bill {
-    padding-inline: 8px;
   }
   .balances li.own b {
     font-size: 15px;

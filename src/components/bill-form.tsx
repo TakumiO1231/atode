@@ -1,13 +1,26 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ChevronDown, Check, Plus, UsersRound } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Ellipsis,
+  SlidersHorizontal,
+} from "lucide-react";
 import { allocate, type RoundingMode } from "@/lib/calculation/allocation";
 import type { Unit } from "@/lib/calculation/types";
 import type { Bill, Round } from "@/lib/events";
-import { billName, continuingMembers, nextRoundName } from "@/lib/rounds";
+import { billName, nextRoundName } from "@/lib/rounds";
+import {
+  parseAmount,
+  isIncluded,
+  defaultShares,
+  memberLabel,
+  billDestination,
+} from "@/lib/bill-input";
 import { LedgerSheet, MemberChoices, type EditorProps } from "./ledger-sheet";
 
+type Method = "equal" | "fixed" | "ratio";
 type Person = Round["people"][number];
 type Line = {
   person: Person;
@@ -18,14 +31,11 @@ type Line = {
 };
 
 const yen = (value: number) => "¥" + value.toLocaleString("ja-JP");
-function parseAmount(text: string) {
-  const s = text.normalize("NFKC").trim();
-  if (!s) return 0;
-  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(s)) return NaN;
-  return Number(s.replaceAll(",", ""));
-}
-
-function inputLines(members: Person[], bill?: Bill): Line[] {
+function inputLines(
+  members: Person[],
+  defaults: string[],
+  bill?: Bill,
+): Line[] {
   return members
     .filter(
       (m) =>
@@ -36,8 +46,9 @@ function inputLines(members: Person[], bill?: Bill): Line[] {
     .map((person) => {
       const payment = bill?.payments.find((p) => p.member_id === person.id);
       const part = bill?.allocations.find((a) => a.member_id === person.id);
-      const included =
-        !bill || !!(part?.weight || part?.fixed_yen || part?.yen);
+      const included = bill
+        ? !!part && isIncluded(part)
+        : defaults.includes(person.id);
       // 旧データに配分条件がなければ、登録済みの金額を固定して開く。
       return {
         person,
@@ -90,13 +101,29 @@ function preview(
   }
 }
 
-function initialSplit(members: Person[], me: string, bill?: Bill) {
-  const lines = inputLines(members, bill);
+function initialSplit(
+  members: Person[],
+  me: string,
+  round: Round,
+  bill?: Bill,
+) {
+  const lines = inputLines(members, defaultShares(round), bill);
+  lines.sort((a, b) => Number(b.person.id === me) - Number(a.person.id === me));
   const multiple = (bill?.payments.length ?? 0) > 1;
   const unit = (bill?.rounding_unit ?? 1) as Unit;
   const mode = (bill?.rounding_mode ?? "nearest") as RoundingMode;
+  const included = lines.filter((line) => line.included);
+  const method: Method =
+    included.length && included.every((l) => l.weight === "0")
+      ? "fixed"
+      : included.every((l) => l.fixed === "0" && l.weight === "1") &&
+          unit === 1 &&
+          mode === "nearest"
+        ? "equal"
+        : "ratio";
   return {
     lines,
+    method,
     multiple,
     unit,
     mode,
@@ -106,10 +133,7 @@ function initialSplit(members: Person[], me: string, bill?: Bill) {
       lines[0]?.person.id ??
       "",
     choice: bill?.remainder_member_id ?? "",
-    expanded:
-      lines.some((l) => l.included && (l.fixed !== "0" || l.weight !== "1")) ||
-      unit !== 1 ||
-      mode !== "nearest",
+    expanded: method !== "equal",
   };
 }
 type Split = ReturnType<typeof initialSplit>;
@@ -124,31 +148,29 @@ export function BillForm({
 }: EditorProps & { round: Round; bill?: Bill }) {
   const id = useRef(bill?.id);
   const [title, setTitle] = useState(bill?.title ?? "");
-  const [amount, setAmount] = useState(bill ? String(bill.total_yen) : "");
+  const [amount, setAmount] = useState(
+    bill ? bill.total_yen.toLocaleString("ja-JP") : "",
+  );
+  const [options, setOptions] = useState(false);
+  const optionsRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(initialRound.id);
   const [roundTitle, setRoundTitle] = useState("");
   const [drafts, setDrafts] = useState<Record<string, Split>>({});
   const creating = selected === "new";
   const round = event.rounds.find((r) => r.id === selected) ?? initialRound;
   const next = nextRoundName(event.rounds.length);
-  const name = creating ? roundTitle.trim() || next : round.name;
-  const fallback = billName(
-    name,
-    creating ? [] : round.expenses.map((b) => b.title),
-    bill ? round.expenses.findIndex((b) => b.id === bill.id) : -1,
-  );
-  // 金額と会計名を保ち、参加者・立替・配分の下書きだけを会ごとに切り替える。
-  const inherited = continuingMembers(event);
+  // 通常は前回の選択を引き継ぐ。編集と過去の会への追加はその会の範囲で行う。
+  const latest = round.id === initialRound.id;
   const split =
     drafts[selected] ??
     initialSplit(
-      creating
-        ? event.members.filter((m) => inherited.includes(m.id))
-        : round.people,
+      !bill && latest ? event.members : round.people,
       event.me,
+      round,
       bill,
     );
-  const { lines, multiple, payer, choice, unit, mode, expanded } = split;
+  const { lines, multiple, payer, choice, unit, mode, expanded, method } =
+    split;
 
   function updateSplit(change: Partial<Split>) {
     setDrafts((prev) => ({
@@ -157,26 +179,37 @@ export function BillForm({
     }));
   }
   function setLines(lines: Line[]) {
-    updateSplit({ lines, choice: "" });
-  }
-  function setAttendees(ids: string[]) {
-    const updated = inputLines(
-      event.members.filter((m) => ids.includes(m.id)),
-    ).map((m) => lines.find((line) => line.person.id === m.person.id) ?? m);
     updateSplit({
-      lines: updated,
-      payer: ids.includes(payer) ? payer : "",
+      lines:
+        method === "fixed" ? lines.map((l) => ({ ...l, weight: "0" })) : lines,
       choice: "",
     });
   }
   const total = parseAmount(amount);
-  const { result, error } =
+  const { result, error: allocationError } =
     amount.trim() && total === 0
       ? { result: null, error: "合計金額は1円以上で入力してください。" }
       : preview(total, lines, payer, multiple, unit, mode, choice);
-  const label = (id: string | null) =>
-    lines.find((line) => line.person.id === id)?.person.label;
+  const label = (id: string | null) => {
+    const person = lines.find((line) => line.person.id === id)?.person;
+    return person ? memberLabel(person, event.me) : "";
+  };
   const people = lines.filter((line) => line.included);
+  const fixedTotal = people.reduce(
+    (sum, line) => sum + parseAmount(line.fixed),
+    0,
+  );
+  const difference = Math.abs(total - fixedTotal);
+  const error =
+    method === "fixed" &&
+    total > 0 &&
+    Number.isFinite(difference) &&
+    difference > 0 &&
+    people.length
+      ? "負担額の合計が" +
+        yen(difference) +
+        (total > fixedTotal ? "不足しています。" : "多くなっています。")
+      : allocationError;
   function change(index: number, update: Partial<Line>) {
     setLines(
       lines.map((line, i) => (i === index ? { ...line, ...update } : line)),
@@ -191,6 +224,59 @@ export function BillForm({
       ),
     );
   }
+  const { newRound, rows } = billDestination(
+    round,
+    result?.entries ?? [],
+    creating,
+  );
+  const name = newRound ? roundTitle.trim() || next : round.name;
+  const fallback = billName(
+    name,
+    newRound ? [] : round.expenses.map((b) => b.title),
+    bill ? round.expenses.findIndex((b) => b.id === bill.id) : -1,
+  );
+  const parts =
+    result?.entries
+      .filter((item) => people.some((l) => l.person.id === item.member_id))
+      .map((a) => a.yen) ?? [];
+  const low = Math.min(...parts),
+    high = Math.max(...parts);
+  const each =
+    error || !parts.length
+      ? error
+        ? "—"
+        : "¥0"
+      : low === high
+        ? yen(low)
+        : yen(low) + "〜" + yen(high);
+  function setMethod(value: Method) {
+    if (value === method) return;
+    if (value === "ratio") return updateSplit({ method: value });
+    updateSplit({
+      method: value,
+      choice: "",
+      unit: 1,
+      mode: "nearest",
+      lines: lines.map((l) => ({
+        ...l,
+        fixed:
+          value === "equal"
+            ? "0"
+            : String(
+                result?.entries.find((a) => a.member_id === l.person.id)?.yen ??
+                  0,
+              ),
+        weight: value === "equal" ? "1" : "0",
+      })),
+    });
+  }
+  function choosePayer(value: string) {
+    updateSplit({
+      multiple: value === "multiple",
+      payer: value === "multiple" ? "" : value,
+      choice: "",
+    });
+  }
   async function save() {
     if (!result || error) return;
     id.current ??= crypto.randomUUID();
@@ -201,13 +287,13 @@ export function BillForm({
       rounding_mode: mode,
       rounding_unit: unit,
       remainder_member_id: result.recipient,
-      entries: result.entries,
+      entries: rows,
     };
-    if (creating) {
+    if (newRound) {
       await actions.addRoundWithExpense(
         event,
         name,
-        lines.map((l) => l.person.id),
+        rows.map((l) => l.member_id),
         draft,
       );
     } else {
@@ -218,293 +304,339 @@ export function BillForm({
       );
     }
   }
-
+  const amountLength = amount.length || 1;
+  const width = amountLength - (amount.match(/,/g)?.length ?? 0) * 0.55;
   return (
     <LedgerSheet
       heading={bill ? "会計を編集" : "会計を追加"}
-      button={
-        bill ? "変更を保存" : creating ? next + "の会計を登録" : "会計を登録"
-      }
+      button={bill ? "変更を保存" : "会計を登録"}
       stale={stale}
       onClose={onClose}
       disabled={!result || !!error}
       save={save}
+      billOptions={
+        <button
+          type="button"
+          className="bill-settings"
+          aria-label="会計名と会の設定"
+          aria-expanded={options}
+          onClick={() => {
+            if (!options)
+              optionsRef.current?.closest(".sheet-body")?.scrollTo({ top: 0 });
+            setOptions(!options);
+          }}
+        >
+          <Ellipsis size={23} />
+        </button>
+      }
     >
-      {bill ? (
-        <div className="round-label">
-          <span>{round.name}</span>
-          <UsersRound size={16} />
-          {lines.length}人
-        </div>
-      ) : (
-        <div className="round-picker">
-          {event.rounds.length === 1 ? (
-            <button
-              type="button"
-              className="round-label"
-              aria-pressed={!creating}
-              onClick={() => setSelected(initialRound.id)}
+      <div ref={optionsRef} hidden={!options} className="bill-options">
+        <label className="field">
+          会計名（任意）
+          <input
+            placeholder={fallback}
+            value={title}
+            maxLength={60}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </label>
+        {bill ? (
+          <p className="hint">{round.name}</p>
+        ) : (
+          <label className="field">
+            会計を追加する会
+            <select
+              value={selected}
+              onChange={(e) => setSelected(e.target.value)}
             >
-              {initialRound.name}（{initialRound.people.length}人）
-            </button>
-          ) : (
-            <div className="round-label" data-selected={!creating}>
-              <select
-                aria-label="会計を追加する会"
-                value={creating ? "" : selected}
-                onChange={(e) => setSelected(e.target.value)}
-              >
-                {creating && (
-                  <option value="" disabled>
-                    登録済みの会
-                  </option>
-                )}
-                {event.rounds.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}（{r.people.length}人）
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={17} />
-            </div>
-          )}
-          <button
-            type="button"
-            aria-pressed={creating}
-            onClick={() => setSelected("new")}
-          >
-            {creating ? <Check size={17} /> : <Plus size={17} />}
-            {next}
-          </button>
-        </div>
-      )}
-      <label className="field">
-        合計金額（円）
+              {event.rounds.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+              <option value="new">＋ {next}を作る</option>
+            </select>
+          </label>
+        )}
+        {newRound && (
+          <label className="field">
+            会の名前（任意）
+            <input
+              placeholder={next}
+              value={roundTitle}
+              maxLength={40}
+              onChange={(e) => setRoundTitle(e.target.value)}
+            />
+          </label>
+        )}
+      </div>
+      <label
+        className="amount-entry"
+        style={{
+          fontSize:
+            "clamp(22px, min(14vw, " +
+            80 / (width * 0.63 + 1) +
+            "vw), " +
+            Math.min(58, Math.floor(435 / (width * 0.63 + 1))) +
+            "px)",
+        }}
+      >
+        <span aria-hidden="true">¥</span>
         <input
           className="total-input"
           inputMode="numeric"
+          autoComplete="off"
+          enterKeyHint="done"
+          aria-label="会計金額（円）"
           placeholder="0"
           required
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          style={{ width: width * 0.635 + 0.1 + "em" }}
+          onChange={(e) => {
+            const input = e.target;
+            const raw = input.value.normalize("NFKC");
+            const native = e.nativeEvent as InputEvent;
+            if (
+              native.isComposing ||
+              !/^\d[\d,]*$/.test(raw) ||
+              (native.inputType !== "insertText" &&
+                !native.inputType?.startsWith("delete") &&
+                !Number.isFinite(parseAmount(raw)))
+            ) {
+              setAmount(input.value);
+              return;
+            }
+            const digits = raw.replaceAll(",", "");
+            if (digits.length > 10) {
+              setAmount(input.value);
+              return;
+            }
+            const formatted = Number(digits).toLocaleString("ja-JP");
+            const before = raw
+              .slice(0, input.selectionStart ?? raw.length)
+              .replaceAll(",", "").length;
+            let pos = 0,
+              n = 0;
+            while (pos < formatted.length && n < before)
+              if (formatted[pos++] !== ",") n++;
+            input.value = formatted;
+            input.setSelectionRange(pos, pos);
+            setAmount(formatted);
+          }}
         />
       </label>
-
-      {creating && (
-        <div className="attendance">
-          <h3>
-            {next}の参加者（{lines.length}人）
-          </h3>
-          <p className="hint">参加する人にチェックを入れてください。</p>
-          <MemberChoices
-            members={event.members}
-            ids={lines.map((l) => l.person.id)}
-            onChange={setAttendees}
-          />
-        </div>
+      {(!latest || newRound) && (
+        <p className="round-note">
+          {name}に登録{newRound && !creating ? "（メンバーが再合流）" : ""}
+        </p>
       )}
-      <div className="section-heading">
-        <h3>立て替えた人</h3>
-        <label className="switch-payers">
-          <input
-            type="checkbox"
-            checked={multiple}
-            onChange={(e) => {
-              const contributors = lines.filter(
-                (line) => parseAmount(line.paid) > 0,
-              );
-              updateSplit({
-                multiple: e.target.checked,
-                payer:
-                  e.target.checked || !contributors.length
-                    ? payer
-                    : contributors.length === 1
-                      ? contributors[0].person.id
-                      : "",
-                choice: "",
-              });
-            }}
-          />
-          複数人で立替
-        </label>
-      </div>
-      {multiple ? (
-        lines.map((line, i) => (
-          <label key={line.person.id} className="person-input">
-            {line.person.label}
-            <input
-              inputMode="numeric"
-              value={line.paid}
-              aria-label={line.person.label + "の立替額"}
-              placeholder="0"
-              onChange={(e) => {
-                change(i, { paid: e.target.value });
-              }}
-            />
-          </label>
-        ))
-      ) : (
+      <label className="payer-line">
+        <span>払った人</span>
         <select
-          aria-label="立て替えた人"
-          value={payer}
-          onChange={(e) => updateSplit({ payer: e.target.value, choice: "" })}
+          aria-label="払った人"
+          value={multiple ? "multiple" : payer}
+          onChange={(e) => choosePayer(e.target.value)}
         >
-          {!payer && <option value="">選んでください</option>}
+          {!payer && !multiple && <option value="">選んでください</option>}
           {lines.map(({ person: m }) => (
             <option key={m.id} value={m.id}>
-              {m.label}
+              {label(m.id)}
             </option>
           ))}
+          {lines.length > 1 && <option value="multiple">複数人で立替</option>}
         </select>
-      )}
-
-      {(!creating || expanded || people.length !== lines.length) && (
-        <>
-          <div className="section-heading">
-            <h3>負担する人（{people.length}人）</h3>
-            <button
-              type="button"
-              className="text-action"
-              onClick={() =>
-                setLines(
-                  lines.map((l) => ({
-                    ...l,
-                    included: people.length !== lines.length,
-                  })),
-                )
-              }
-            >
-              {people.length === lines.length ? "全員解除" : "全員選択"}
-            </button>
-          </div>
-          <MemberChoices
-            members={lines.map((l) => l.person)}
-            ids={people.map((l) => l.person.id)}
-            onChange={(ids) =>
+        <ChevronRight size={18} />
+      </label>
+      {multiple &&
+        lines.map((l, i) => (
+          <label key={l.person.id} className="person-input">
+            {label(l.person.id)}
+            <input
+              inputMode="numeric"
+              value={l.paid}
+              aria-label={l.person.label + "の立替額"}
+              placeholder="0"
+              onChange={(e) => change(i, { paid: e.target.value })}
+            />
+          </label>
+        ))}
+      <div className="split-heading">
+        <h3>割る人</h3>
+        {lines.length > 6 && (
+          <button
+            type="button"
+            className="text-action"
+            onClick={() =>
               setLines(
                 lines.map((l) => ({
                   ...l,
-                  included: ids.includes(l.person.id),
+                  included: people.length !== lines.length,
                 })),
               )
             }
-          />
-        </>
-      )}
-      <label className="field">
-        会計名（任意）
-        <input
-          placeholder={fallback}
-          value={title}
-          maxLength={60}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-      </label>
-
+          >
+            {people.length === lines.length ? "全員解除" : "全員選択"}
+          </button>
+        )}
+        <span>{people.length}人</span>
+      </div>
+      <MemberChoices
+        me={event.me}
+        members={lines.map((l) => l.person)}
+        ids={people.map((l) => l.person.id)}
+        onChange={(ids) =>
+          setLines(
+            lines.map((l) => ({ ...l, included: ids.includes(l.person.id) })),
+          )
+        }
+      />
+      <div className="per-person" aria-live="polite">
+        <span>1人あたり</span>
+        <strong className={each.length > 10 ? "range" : ""}>{each}</strong>
+      </div>
       <button
-        className="details-toggle"
         type="button"
+        className="split-toggle"
         aria-expanded={expanded}
         onClick={() => updateSplit({ expanded: !expanded })}
       >
-        {creating
-          ? "詳細設定（負担する人・比率など）"
-          : "詳細設定（固定額・比率・端数）"}
-        <ChevronDown size={18} />
+        <SlidersHorizontal size={19} />
+        割り方を変更
+        {method !== "equal" && !expanded && (
+          <small>（{method === "fixed" ? "金額指定" : "詳細設定"}）</small>
+        )}
+        <ChevronDown size={16} />
       </button>
       {expanded && (
         <div className="advanced">
-          {creating && (
-            <label className="field">
-              会の名前（任意）
-              <input
-                placeholder={next}
-                value={roundTitle}
-                maxLength={40}
-                onChange={(e) => setRoundTitle(e.target.value)}
-              />
-            </label>
-          )}
-          <p className="hint">
-            先に固定額を引き、残りを比率で分けます。固定額だけ払う人の比率は0にしてください。
-          </p>
-          <div className="weights caption">
-            <span>名前</span>
-            <span>固定額（円）</span>
-            <span>比率</span>
+          <div className="method-switch" role="group" aria-label="割り方">
+            <button
+              type="button"
+              aria-pressed={method === "equal"}
+              onClick={() => setMethod("equal")}
+            >
+              均等
+            </button>
+            <button
+              type="button"
+              aria-pressed={method === "fixed"}
+              onClick={() => setMethod("fixed")}
+            >
+              金額を指定
+            </button>
+            <button
+              type="button"
+              aria-pressed={method === "ratio"}
+              onClick={() => setMethod("ratio")}
+            >
+              比率・端数
+            </button>
           </div>
-          {lines.map(
-            (line, i) =>
-              line.included && (
-                <div key={line.person.id}>
-                  <div className="weights">
-                    <span>{line.person.label}</span>
+          {method === "fixed" &&
+            lines.map(
+              (l, i) =>
+                l.included && (
+                  <label className="person-input" key={l.person.id}>
+                    {label(l.person.id)}（円）
                     <input
                       inputMode="numeric"
-                      aria-label={line.person.label + "の固定額"}
-                      value={line.fixed}
+                      value={l.fixed}
+                      aria-label={label(l.person.id) + "の負担額"}
                       onFocus={(e) => e.target.select()}
-                      onChange={(e) => change(i, { fixed: e.target.value })}
+                      onChange={(e) =>
+                        change(i, { fixed: e.target.value, weight: "0" })
+                      }
                     />
-                    <input
-                      inputMode="numeric"
-                      aria-label={line.person.label + "の比率"}
-                      value={line.weight}
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) => change(i, { weight: e.target.value })}
-                    />
-                  </div>
-                  {line.person.group &&
-                    people.some(
-                      (l) => l !== line && l.person.group === line.person.group,
-                    ) && (
-                      <button
-                        className="text-action group-apply"
-                        type="button"
-                        onClick={() => applyGroup(line)}
-                      >
-                        「{line.person.group}」の全員に同じ設定を反映
-                      </button>
-                    )}
-                </div>
-              ),
+                  </label>
+                ),
+            )}
+          {method === "ratio" && (
+            <>
+              <p className="hint">
+                先に固定額を引き、残りを比率で分けます。固定額だけ払う人の比率は0にしてください。
+              </p>
+              <div className="weights caption">
+                <span>名前</span>
+                <span>固定額（円）</span>
+                <span>比率</span>
+              </div>
+              {lines.map(
+                (line, i) =>
+                  line.included && (
+                    <div key={line.person.id}>
+                      <div className="weights">
+                        <span>{label(line.person.id)}</span>
+                        <input
+                          inputMode="numeric"
+                          aria-label={line.person.label + "の固定額"}
+                          value={line.fixed}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => change(i, { fixed: e.target.value })}
+                        />
+                        <input
+                          inputMode="numeric"
+                          aria-label={line.person.label + "の比率"}
+                          value={line.weight}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) =>
+                            change(i, { weight: e.target.value })
+                          }
+                        />
+                      </div>
+                      {line.person.group &&
+                        people.some(
+                          (l) =>
+                            l !== line && l.person.group === line.person.group,
+                        ) && (
+                          <button
+                            className="text-action group-apply"
+                            type="button"
+                            onClick={() => applyGroup(line)}
+                          >
+                            「{line.person.group}」の全員に同じ設定を反映
+                          </button>
+                        )}
+                    </div>
+                  ),
+              )}
+              <div className="rounding">
+                <label>
+                  端数単位
+                  <select
+                    value={unit}
+                    onChange={(e) =>
+                      updateSplit({
+                        unit: Number(e.target.value) as Unit,
+                        choice: "",
+                      })
+                    }
+                  >
+                    {[1, 100, 500, 1000].map((n) => (
+                      <option key={n} value={n}>
+                        {n.toLocaleString("ja-JP")}円
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  丸め方
+                  <select
+                    value={mode}
+                    onChange={(e) =>
+                      updateSplit({
+                        mode: e.target.value as RoundingMode,
+                        choice: "",
+                      })
+                    }
+                  >
+                    <option value="floor">切り捨て</option>
+                    <option value="nearest">四捨五入</option>
+                    <option value="ceil">切り上げ</option>
+                  </select>
+                </label>
+              </div>
+            </>
           )}
-          <div className="rounding">
-            <label>
-              端数単位
-              <select
-                value={unit}
-                onChange={(e) =>
-                  updateSplit({
-                    unit: Number(e.target.value) as Unit,
-                    choice: "",
-                  })
-                }
-              >
-                {[1, 100, 500, 1000].map((n) => (
-                  <option key={n} value={n}>
-                    {n.toLocaleString("ja-JP")}円
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              丸め方
-              <select
-                value={mode}
-                onChange={(e) =>
-                  updateSplit({
-                    mode: e.target.value as RoundingMode,
-                    choice: "",
-                  })
-                }
-              >
-                <option value="floor">切り捨て</option>
-                <option value="nearest">四捨五入</option>
-                <option value="ceil">切り上げ</option>
-              </select>
-            </label>
-          </div>
         </div>
       )}
       {result && result.candidates.length > 1 && result.eligible.length > 0 && (
@@ -528,34 +660,39 @@ export function BillForm({
           </select>
         </label>
       )}
-      <div aria-live="polite">
+      <div aria-live="polite" className="bill-feedback">
         {error && <p className="problem">{error}</p>}
-        {result && !error && (
-          <div className="preview">
-            <h3>割り勘の内訳</h3>
-            <div className="breakdown caption">
-              <span>名前</span>
-              <span>立替額</span>
-              <span>負担額</span>
+        {result &&
+          !error &&
+          (expanded ||
+            multiple ||
+            result.difference !== 0 ||
+            method !== "equal") && (
+            <div className="preview">
+              <h3>割り勘の内訳</h3>
+              <div className="breakdown caption">
+                <span>名前</span>
+                <span>立替額</span>
+                <span>負担額</span>
+              </div>
+              {result.entries
+                .filter((s) => s.paid || s.weight || s.fixed_yen)
+                .map((s) => (
+                  <div className="breakdown" key={s.member_id}>
+                    <span>{label(s.member_id)}</span>
+                    <span>{yen(s.paid)}</span>
+                    <b>{yen(s.yen)}</b>
+                  </div>
+                ))}
+              {result.recipient && (
+                <p className="adjustment">
+                  端数調整　{label(result.recipient)}の負担に{" "}
+                  {result.difference > 0 ? "+" : "−"}
+                  {Math.abs(result.difference).toLocaleString("ja-JP")}円
+                </p>
+              )}
             </div>
-            {result.entries
-              .filter((s) => s.paid || s.weight || s.fixed_yen)
-              .map((s) => (
-                <div className="breakdown" key={s.member_id}>
-                  <span>{label(s.member_id)}</span>
-                  <span>{yen(s.paid)}</span>
-                  <b>{yen(s.yen)}</b>
-                </div>
-              ))}
-            {result.recipient && (
-              <p className="adjustment">
-                端数調整　{label(result.recipient)}の負担に{" "}
-                {result.difference > 0 ? "+" : "−"}
-                {Math.abs(result.difference).toLocaleString("ja-JP")}円
-              </p>
-            )}
-          </div>
-        )}
+          )}
       </div>
     </LedgerSheet>
   );

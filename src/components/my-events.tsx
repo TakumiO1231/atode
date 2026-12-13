@@ -21,13 +21,13 @@ function Sample() {
       </span>
       <div className="summary-name">
         <div className="event-heading">
-          <h3>友だちと忘年会</h3>
+          <h3>大学の忘年会</h3>
           <span className="tag">サンプル</span>
         </div>
         <div className="summary-data">
           <div className="meta">
             <UsersRound />
-            3人の画面を切り替えて試す
+            4人の画面を切り替えて試す
           </div>
         </div>
       </div>
@@ -97,7 +97,7 @@ export function MyEvents() {
         <>
           <EventList items={events} />
           <Link className="trial-link" href="/sample" prefetch={false}>
-            <UsersRound size={17} /> 3人の会計で試す <ChevronRight size={16} />
+            <UsersRound size={17} /> 4人の会計で試す <ChevronRight size={16} />
           </Link>
         </>
       ) : (

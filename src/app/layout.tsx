@@ -5,7 +5,8 @@ import "./settlement.css";
 import "./activity.css";
 import "./recovery.css";
 import "./event-list.css";
-import { Header } from "@/components/shell";
+import "./board.css";
+export const viewport = { interactiveWidget: "resizes-content" } as const;
 export const metadata = {
   title: { default: "atode. | みんなの割り勘", template: "%s | atode." },
   robots: { index: false, follow: false },
@@ -18,10 +19,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ja">
-      <body>
-        <Header />
-        {children}
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

@@ -345,18 +345,14 @@ export function InvitePanel({ invite }: { invite: Invite }) {
         <EventForm invite={invite} />
       )}
       <section className="recovery-entry">
-        <p>以前に参加した方</p>
         <button
           type="button"
-          className="secondary"
+          className="text-action"
           onClick={() => setRestore(true)}
         >
           <KeyRound />
           復旧コードで戻る
         </button>
-        <p className="hint">
-          発行済みのコードで、自分の参加情報と会計を引き継げます。
-        </p>
       </section>
     </>
   );

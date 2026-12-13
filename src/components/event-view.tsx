@@ -1,8 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import {
   Check,
+  Beer,
+  CarTaxiFront,
+  Ellipsis,
+  ChevronDown,
+  UserRoundPlus,
+  NotebookTabs,
   ChevronRight,
   History,
   KeyRound,
@@ -27,17 +34,34 @@ import {
   type Round,
   type Bill,
 } from "@/lib/events";
-import { Busy, Problem } from "./shell";
-import { EventHistory, StatusForm, BillDetails } from "./event-activity";
-import { RecoverySheet } from "./recovery";
+import { Brand, Busy, Problem } from "./shell";
+import { orderedBills, summaryOfBill } from "@/lib/bill-input";
 import { historyTime } from "@/lib/history";
 import { nextRoundName } from "@/lib/rounds";
 import { Settlement } from "./settlement";
 import { BillForm } from "./bill-form";
-import { RoundForm, GroupForm } from "./ledger-sheet";
+import { LedgerSheet, RoundForm, GroupForm } from "./ledger-sheet";
+
+const EventHistory = dynamic(
+  () => import("./event-activity").then((m) => m.EventHistory),
+  { loading: Busy },
+);
+const StatusForm = dynamic(
+  () => import("./event-activity").then((m) => m.StatusForm),
+  { loading: Busy },
+);
+const BillDetails = dynamic(
+  () => import("./event-activity").then((m) => m.BillDetails),
+  { loading: Busy },
+);
+const RecoverySheet = dynamic(
+  () => import("./recovery").then((m) => m.RecoverySheet),
+  { loading: Busy },
+);
 
 type Editor = { event: EventDetails } & (
   | { kind: "bill"; round: Round; bill?: Bill }
+  | { kind: "team" | "menu" | "mine" | "all" }
   | { kind: "history" }
   | { kind: "recovery" }
   | { kind: "status" }
@@ -110,6 +134,7 @@ function InviteButtons({ event }: { event: EventDetails }) {
     <>
       <div className="invite-actions">
         <button
+          type="button"
           className="primary"
           onClick={() => invite(false)}
           aria-live="polite"
@@ -128,7 +153,11 @@ function InviteButtons({ event }: { event: EventDetails }) {
             </>
           )}
         </button>
-        <button className="secondary" onClick={() => invite(true)}>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => invite(true)}
+        >
           <Share2 />
           共有
         </button>
@@ -177,7 +206,11 @@ export function EventView({ id }: { id: string }) {
         const latest = await loadEvent(id, signal);
         if (signal.aborted) return;
         version = latest.version;
-        setEvent(latest);
+        setEvent((previous) =>
+          previous?.version === latest.version && previous.me === latest.me
+            ? previous
+            : latest,
+        );
         setError("");
         if (!channel) {
           channel = db()
@@ -234,7 +267,14 @@ export function EventView({ id }: { id: string }) {
   }, [id]);
   const retry = () => refresh.current();
   if (!event)
-    return error ? <Problem message={error} retry={retry} /> : <Busy />;
+    return (
+      <>
+        <div className="board-bar">
+          <Brand />
+        </div>
+        {error ? <Problem message={error} retry={retry} /> : <Busy />}
+      </>
+    );
   return (
     <EventBoard
       event={event}
@@ -250,125 +290,276 @@ type Live = {
   refresh: (version?: number) => void;
 };
 
+function BalanceCard({
+  event,
+  onOpen,
+  updating,
+  empty,
+}: {
+  event: EventDetails;
+  onOpen: () => void;
+  updating: boolean;
+  empty: boolean;
+}) {
+  const {
+    me,
+    settlement: { net, transfers, optimal },
+  } = event;
+  const balance = net[me] ?? 0;
+  const mine = transfers.filter((t) => t.from === me || t.to === me);
+  const partner =
+    mine.length === 1
+      ? event.allMembers.find(
+          (m) => m.id === (mine[0].from === me ? mine[0].to : mine[0].from),
+        )?.label
+      : mine.length + "人";
+  const amount = yen(balance);
+  return (
+    <button
+      type="button"
+      className="balance-card"
+      onClick={onOpen}
+      disabled={empty || updating}
+    >
+      <span>
+        {balance > 0
+          ? "あなたの受け取り"
+          : balance < 0
+            ? "あなたの支払い"
+            : "あなたの精算額"}
+      </span>
+      <strong
+        className={
+          amount.length > 12 ? "huge" : amount.length > 8 ? "long" : ""
+        }
+      >
+        {amount}
+      </strong>
+      <span aria-live="polite">
+        {updating ? (
+          "更新中…"
+        ) : empty ? (
+          "まだ会計がありません"
+        ) : !balance ? (
+          "精算はありません"
+        ) : (
+          <>
+            {partner}
+            {balance > 0 ? "から" : "へ"}
+            {mine.length > 1 && (
+              <>
+                <span>　内訳</span>
+                <ChevronRight size={16} />
+              </>
+            )}
+          </>
+        )}
+      </span>
+      {!optimal && <small>送金回数を簡略化した結果です</small>}
+    </button>
+  );
+}
+
+function BillHistory({
+  event,
+  editable,
+  onSelect,
+}: {
+  event: EventDetails;
+  editable: boolean;
+  onSelect: (round: Round, bill: Bill) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const rows = orderedBills(event);
+  const sum = rows.reduce((acc, { bill }) => acc + bill.total_yen, 0);
+  return (
+    <section className="bill-history">
+      <div className="bill-heading">
+        <h2>会計履歴</h2>
+        <span>合計 {yen(sum)}</span>
+      </div>
+      {rows.slice(0, expanded ? rows.length : 3).map(({ round, bill }) => {
+        const { payers, count, title } = summaryOfBill(bill, round, event.me);
+        const Icon = /タクシー|交通費/.test(title)
+          ? CarTaxiFront
+          : /居酒屋|飲み|ビール/.test(title)
+            ? Beer
+            : ReceiptText;
+        return (
+          <button
+            type="button"
+            key={bill.id}
+            className="record"
+            onClick={() => onSelect(round, bill)}
+          >
+            <span className="record-symbol">
+              <Icon size={24} strokeWidth={1.8} />
+            </span>
+            <span className="record-name">
+              {payers}が立替
+              <small>
+                {[title, event.rounds.length > 1 && round.name, count + "人"]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </small>
+            </span>
+            <strong>{yen(bill.total_yen)}</strong>
+            <ChevronRight size={16} />
+            <span className="sr-only">{editable ? "を編集" : "の明細"}</span>
+          </button>
+        );
+      })}
+      {rows.length > 3 && (
+        <button
+          type="button"
+          className="history-expand"
+          onClick={() => setExpanded(!expanded)}
+          aria-expanded={expanded}
+        >
+          {expanded
+            ? "履歴をたたむ"
+            : "履歴をすべて見る（" + rows.length + "件）"}
+          <ChevronDown size={16} />
+        </button>
+      )}
+    </section>
+  );
+}
+
 export function EventBoard({
   event,
   live,
   actions,
+  onTryInvite,
 }: {
   event: EventDetails;
   live?: Live;
   actions: typeof eventActions;
+  onTryInvite?: () => void;
 }) {
   const [editor, setEditor] = useState<Editor>();
   const error = live?.error;
-  const updating = live?.updating;
+  const updating = !!live?.updating;
   const retry = () => live?.refresh();
-  const bills = event.rounds.flatMap((round) => round.expenses);
-  const sum = bills.reduce((value, expense) => value + expense.total_yen, 0);
+  const count = event.rounds.reduce(
+    (sum, round) => sum + round.expenses.length,
+    0,
+  );
   const latest = event.rounds.at(-1);
   const editable = !event.closed_at;
-  const canAdd = editable && bills.length < 50;
-  const names = new Map(event.allMembers.map((m) => [m.id, m.label]));
+  const canAdd = editable && count < 50;
+  const locked = !!error || updating;
   function onClose(saved: boolean) {
     setEditor(undefined);
     if (saved && editor) live?.refresh(editor.event.version + 1);
     else if (error) retry();
   }
   const stale = event.version !== editor?.event.version;
+  const team = () => setEditor({ kind: "team", event });
   return (
     <>
-      {error && <Problem message={error} retry={retry} />}
-      <section className="event-info">
-        <div className="flex justify-between items-center gap-3">
-          <h1>{event.title}</h1>
-          {live && (
-            <button
-              className="reload"
-              aria-label="最新の情報に更新"
-              onClick={retry}
-            >
-              <RefreshCw size={18} />
-            </button>
-          )}
-        </div>
-        <p>
-          {event.closed_at
-            ? "終了済み　·　" + event.members.length + "人"
-            : event.members.length + "人が参加中"}
-          　·　会計 {bills.length}件
-        </p>
-        <div className="amount">
-          <span>会計合計</span>
-          {yen(sum)}
-        </div>
-        {canAdd && latest && (
-          <button
-            className="primary add-bill"
-            onClick={() => setEditor({ kind: "bill", event, round: latest })}
-          >
-            <Plus />
-            会計を追加
-          </button>
-        )}
-        {canAdd && bills.length > 0 && (
-          <p className="round-hint">
-            {nextRoundName(event.rounds.length)}の会計もここから入力できます
-          </p>
-        )}
-        {editable && !canAdd && <p>会計の上限（50件）に達しました。</p>}
-        {event.closed_at && (
-          <p className="closed-info">
-            <LockKeyhole size={15} />
-            {historyTime(event.closed_at)} 終了（日本時間）
-          </p>
-        )}
-      </section>
-      <div className="activity-actions">
-        {live && (
-          <>
-            <button
-              type="button"
-              onClick={() => setEditor({ kind: "history", event })}
-            >
-              <History size={17} />
-              変更履歴
-            </button>
-            <button
-              type="button"
-              disabled={!!error}
-              onClick={() => setEditor({ kind: "recovery", event })}
-            >
-              <KeyRound size={16} />
-              復旧コード
-            </button>
-          </>
-        )}
+      <header className="board-bar">
+        <Brand />
         <button
           type="button"
-          disabled={updating || !!error}
-          onClick={() => setEditor({ kind: "status", event })}
+          className="people-count"
+          onClick={team}
+          aria-label={"参加者" + event.members.length + "人・招待"}
         >
-          {editable ? (
-            <>
-              <LockKeyhole size={16} />
-              イベントを終了
-            </>
-          ) : (
-            <>
-              <LockKeyholeOpen size={16} />
-              イベントを再開
-            </>
-          )}
+          <UsersRound size={21} />
+          {event.members.length}人
         </button>
+        <button
+          type="button"
+          aria-label="その他"
+          onClick={() => setEditor({ kind: "menu", event })}
+        >
+          <Ellipsis />
+        </button>
+      </header>
+      {error && <Problem message={error} retry={retry} />}
+      <div className="event-title">
+        <h1>{event.title}</h1>
+        {event.closed_at && (
+          <span className="tag">
+            <LockKeyhole size={13} />
+            終了済み
+          </span>
+        )}
       </div>
-      {!error &&
-        (updating ? (
-          <Busy />
-        ) : (
-          bills.length > 0 && (
+      {!error && (
+        <BalanceCard
+          event={event}
+          empty={!count}
+          updating={updating}
+          onOpen={() => setEditor({ kind: "mine", event })}
+        />
+      )}
+      {canAdd && latest && (
+        <button
+          type="button"
+          className="primary new-bill"
+          disabled={locked}
+          onClick={() => setEditor({ kind: "bill", event, round: latest })}
+        >
+          <Plus strokeWidth={2.6} />
+          会計を追加
+        </button>
+      )}
+      {editable && !canAdd && (
+        <p className="hint">会計の上限（50件）に達しました。</p>
+      )}
+      {event.closed_at && (
+        <p className="hint">{historyTime(event.closed_at)} 終了（日本時間）</p>
+      )}
+      {editable && (!count || event.members.length === 1) && (
+        <button className="people-cta" type="button" onClick={team}>
+          <UserRoundPlus size={19} />
+          メンバーを招待
+        </button>
+      )}
+      {editable && event.members.length === 1 && (
+        <p className="solo-hint">
+          今は自分だけです。先に会計を登録した場合は、参加後に履歴から割る人を追加できます。
+        </p>
+      )}
+      {count > 0 && (
+        <>
+          <BillHistory
+            event={event}
+            editable={editable}
+            onSelect={(round, bill) =>
+              setEditor(
+                editable
+                  ? { kind: "bill", event, round, bill }
+                  : { kind: "receipt", event, round, bill },
+              )
+            }
+          />
+          {!error && (
+            <button
+              type="button"
+              className="view-all"
+              disabled={updating}
+              onClick={() => setEditor({ kind: "all", event })}
+            >
+              全員の精算を見る
+              <ChevronRight size={18} />
+            </button>
+          )}
+        </>
+      )}
+      {(editor?.kind === "all" || editor?.kind === "mine") && (
+        <LedgerSheet heading="精算の内訳" onClose={onClose}>
+          {error ? (
+            <Problem message={error} retry={retry} />
+          ) : updating ? (
+            <Busy />
+          ) : (
             <>
               <Settlement
                 key={event.version + "-" + event.me}
+                showEveryone={editor.kind === "all"}
                 title={live ? event.title : event.title + "（サンプル）"}
                 closed={!!event.closed_at}
                 settlement={event.settlement}
@@ -377,99 +568,116 @@ export function EventBoard({
               />
               <BalanceList event={event} />
             </>
-          )
-        ))}
-      <section className="panel section ledger-list">
-        <h2>
-          <ReceiptText />
-          会計一覧<small>{bills.length} / 50件</small>
-        </h2>
-        {event.rounds.map((round) => (
-          <div key={round.id} className="round">
-            <div className="section-heading">
-              <h3>
-                {round.name}
-                <small>{round.people.length}人</small>
-              </h3>
-              {canAdd && round !== latest && (
+          )}
+        </LedgerSheet>
+      )}
+      {editor?.kind === "team" && (
+        <LedgerSheet
+          heading={"参加者　" + event.members.length + "人"}
+          onClose={onClose}
+        >
+          <ul className="people">
+            {event.members.map((m) => (
+              <li key={m.id}>
+                <span>{m.seat}</span>
+                <div>
+                  {m.label}
+                  {m.group && <small>{m.group}</small>}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {live && <InviteButtons key={String(editable)} event={event} />}
+          {onTryInvite && editable && event.members.length < 20 && (
+            <button
+              type="button"
+              className="primary try-join"
+              onClick={() => {
+                onClose(false);
+                onTryInvite();
+              }}
+            >
+              <UserRoundPlus /> 招待画面を試す
+            </button>
+          )}
+          {editable && (
+            <button
+              type="button"
+              className="text-action set-groups"
+              disabled={locked}
+              onClick={() => setEditor({ kind: "groups", event })}
+            >
+              <Settings2 size={16} /> グループを設定
+            </button>
+          )}
+        </LedgerSheet>
+      )}
+      {editor?.kind === "menu" && (
+        <LedgerSheet heading="その他" onClose={onClose}>
+          <div className="event-actions">
+            <button type="button" onClick={team}>
+              <UsersRound />
+              参加者・招待
+            </button>
+            {live && (
+              <>
                 <button
-                  className="text-action"
-                  aria-label={round.name + "に会計を追加"}
-                  onClick={() => setEditor({ kind: "bill", event, round })}
+                  type="button"
+                  onClick={() => setEditor({ kind: "history", event })}
                 >
-                  <Plus size={16} />
-                  会計を追加
+                  <History />
+                  変更履歴
                 </button>
-              )}
-            </div>
-            {round.expenses.length === 0 ? (
-              <p className="hint">会計はまだありません。</p>
-            ) : (
-              round.expenses.map((bill) => (
                 <button
-                  key={bill.id}
-                  className="bill-row"
-                  onClick={() =>
-                    setEditor(
-                      editable
-                        ? { kind: "bill", event, round, bill }
-                        : { kind: "receipt", event, round, bill },
-                    )
-                  }
+                  type="button"
+                  disabled={!!error}
+                  onClick={() => setEditor({ kind: "recovery", event })}
                 >
-                  <span>
-                    {bill.title}
-                    <small>
-                      {bill.payments
-                        .map((p) => names.get(p.member_id))
-                        .join("、")}
-                      が立替
-                    </small>
-                  </span>
-                  <b>{yen(bill.total_yen)}</b>
-                  <ChevronRight size={17} />
+                  <KeyRound />
+                  復旧コード
                 </button>
-              ))
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditor(undefined);
+                    retry();
+                  }}
+                >
+                  <RefreshCw />
+                  最新の情報に更新
+                </button>
+              </>
             )}
+            {canAdd && (
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => setEditor({ kind: "round", event })}
+              >
+                <NotebookTabs />
+                {nextRoundName(event.rounds.length)}のメンバーを先に決める
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={locked}
+              onClick={() => setEditor({ kind: "status", event })}
+            >
+              {editable ? (
+                <>
+                  <LockKeyhole />
+                  イベントを終了
+                </>
+              ) : (
+                <>
+                  <LockKeyholeOpen />
+                  イベントを再開
+                </>
+              )}
+            </button>
           </div>
-        ))}
-        {canAdd && (
-          <button
-            className="secondary add-round"
-            onClick={() => setEditor({ kind: "round", event })}
-          >
-            <Plus />
-            {nextRoundName(event.rounds.length)}のメンバーを先に決める
-          </button>
-        )}
-      </section>
-      <section className="panel section">
-        <h2>
-          <UsersRound />
-          参加者 <small>{event.members.length} / 20人</small>
-        </h2>
-        <ul className="people">
-          {event.members.map((m) => (
-            <li key={m.id}>
-              <span>{m.seat}</span>
-              <div>
-                {m.label}
-                {m.group && <small>{m.group}</small>}
-              </div>
-            </li>
-          ))}
-        </ul>
-        {editable && (
-          <button
-            className="text-action set-groups"
-            onClick={() => setEditor({ kind: "groups", event })}
-          >
-            <Settings2 size={16} />
-            グループを設定
-          </button>
-        )}
-        {live && <InviteButtons key={String(editable)} event={event} />}
-      </section>
+        </LedgerSheet>
+      )}
       {editor?.kind === "history" && (
         <EventHistory event={event} onClose={onClose} />
       )}

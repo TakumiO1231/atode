@@ -16,6 +16,7 @@ type Person = { id: string; display_name: string; seat: number };
 type Props = {
   title: string;
   closed?: boolean;
+  showEveryone?: boolean;
   me: string;
   people: Person[];
   settlement: TransferPlan & { net: Record<string, number> };
@@ -73,8 +74,15 @@ function CopyPlan({ text }: { text: string }) {
   );
 }
 
-export function Settlement({ title, me, people, settlement, closed }: Props) {
-  const [all, setAll] = useState(false);
+export function Settlement({
+  title,
+  me,
+  people,
+  settlement,
+  closed,
+  showEveryone = false,
+}: Props) {
+  const [all, setAll] = useState(showEveryone);
   const { net, transfers, optimal } = settlement;
   const mine = transfers.filter((t) => t.from === me || t.to === me);
   const own = net[me] ?? 0;

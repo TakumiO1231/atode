@@ -1,36 +1,9 @@
-.activity-actions,
-.activity-actions button,
-.event-info .closed-info,
 .history-by,
 .history-entry summary,
 .receipt-title {
   display: flex;
   align-items: center;
   gap: 7px;
-}
-.activity-actions {
-  justify-content: space-between;
-  padding: 6px 3px 0;
-}
-.activity-actions + .section {
-  margin-top: 6px;
-}
-.activity-actions button {
-  font-size: 14px;
-  font-weight: 650;
-  min-height: 44px;
-  color: var(--accent);
-}
-.activity-actions button:last-child {
-  color: var(--ink);
-}
-.activity-actions button:enabled:hover {
-  text-decoration: underline;
-}
-.event-info .closed-info {
-  margin-top: 12px;
-  font-size: 13px;
-  line-height: 1.6;
 }
 .status-summary {
   padding: 16px;

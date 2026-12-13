@@ -1,9 +1,11 @@
-import { Back, Busy } from "@/components/shell";
+import { Brand, Busy } from "@/components/shell";
 
 export default function EventLoading() {
   return (
     <main className="detail">
-      <Back />
+      <div className="board-bar">
+        <Brand />
+      </div>
       <Busy />
     </main>
   );

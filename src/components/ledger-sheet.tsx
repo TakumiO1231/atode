@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X, Check, LoaderCircle } from "lucide-react";
+import { memberLabel } from "@/lib/bill-input";
 import { continuingMembers, nextRoundName } from "@/lib/rounds";
 import { explain, type eventActions, type EventDetails } from "@/lib/events";
 
@@ -14,6 +15,7 @@ export type EditorProps = {
 
 export function LedgerSheet({
   heading,
+  billOptions,
   button,
   onClose,
   children,
@@ -22,6 +24,7 @@ export function LedgerSheet({
   save,
 }: {
   heading: string;
+  billOptions?: ReactNode;
   children: ReactNode;
   disabled?: boolean;
   onClose: EditorProps["onClose"];
@@ -36,11 +39,14 @@ export function LedgerSheet({
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
+    const amount = el.querySelector<HTMLInputElement>(".total-input");
+    amount?.focus({ preventScroll: true });
+    amount?.select();
     return () => el.close();
   }, []);
   return (
     <dialog
-      className="ledger-sheet"
+      className={billOptions ? "ledger-sheet bill-editor" : "ledger-sheet"}
       ref={dialog}
       aria-labelledby="edit-title"
       onCancel={(e) => {
@@ -75,6 +81,7 @@ export function LedgerSheet({
           >
             <X size={22} />
           </button>
+          {billOptions}
         </header>
         <div className="sheet-body">
           <fieldset disabled={saving}>{children}</fieldset>
@@ -105,7 +112,7 @@ export function LedgerSheet({
                   </>
                 ) : (
                   <>
-                    <Check />
+                    {!billOptions && <Check />}
                     {button}
                   </>
                 )}
@@ -120,10 +127,12 @@ export function LedgerSheet({
 
 export function MemberChoices({
   members,
+  me,
   ids,
   onChange,
 }: {
   members: EventDetails["members"];
+  me?: string;
   ids: string[];
   onChange: (ids: string[]) => void;
 }) {
@@ -142,7 +151,12 @@ export function MemberChoices({
               )
             }
           />
-          {m.label}
+          {me && (
+            <span className="choice-mark">
+              <Check size={15} strokeWidth={3} />
+            </span>
+          )}
+          {me ? memberLabel(m, me) : m.label}
         </label>
       ))}
     </div>

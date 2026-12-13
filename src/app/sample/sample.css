@@ -3,12 +3,13 @@
   margin-inline: auto;
 }
 .trial {
-  margin-bottom: 16px;
+  margin: 26px 0 16px;
+  text-align: left;
   padding: 12px 18px 15px;
-  background: #fff5e5;
-  border: 1px solid #f1dfc3;
+  background: transparent;
+  border: 1px solid var(--line);
   border-radius: 18px;
-  color: #834216;
+  color: var(--muted);
 }
 .trial-heading,
 .trial-actions,
@@ -21,9 +22,11 @@
 .trial h2 {
   margin-right: auto;
   font-weight: 740;
-  font-size: 16px;
+  font-size: 14px;
 }
 .trial-heading button {
+  color: var(--accent);
+  font-weight: 650;
   font-size: 13px;
   min-height: 36px;
 }
@@ -37,7 +40,7 @@
 .trial select,
 .trial-actions button {
   width: 100%;
-  border: 1px solid #ebceaa;
+  border: 1px solid var(--line);
   background: #fff;
   border-radius: 11px;
   color: var(--ink);
@@ -50,7 +53,7 @@
 .trial-actions button {
   width: auto;
   font-size: 14px;
-  color: #834216;
+  color: var(--ink);
   gap: 5px;
 }
 .trial button:disabled {
@@ -61,7 +64,7 @@
   color: var(--accent);
 }
 .trial p {
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }

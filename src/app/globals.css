@@ -1,18 +1,20 @@
 @import "tailwindcss";
 :root {
-  --ink: #123f35;
-  --accent: #087958;
-  --light: #e3f5ea;
-  --line: #dfe7e1;
+  --ink: #063d30;
+  --accent: #087c52;
+  --light: #e1f5eb;
+  --line: #dee7e0;
   --muted: #62786f;
-  --orange: #ff813b;
+  --orange: #ff7317;
+  --paper: #fffefa;
 }
 body {
   margin: 0;
-  background: #fcfcf8;
+  background: var(--paper);
   color: var(--ink);
-  font-family: "Inter Variable", "Hiragino Sans", "Yu Gothic UI",
-    "Noto Sans CJK JP", "Meiryo", sans-serif;
+  font-family:
+    "Inter Variable", "Hiragino Sans", "Yu Gothic UI", "Noto Sans CJK JP",
+    "Meiryo", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 a,
@@ -51,7 +53,6 @@ main {
 .section h2,
 .people li,
 .people span,
-.reload,
 .close,
 .guide h3,
 .invite-actions,
@@ -76,7 +77,6 @@ main {
 }
 .help,
 .back,
-.reload,
 .close,
 .problem button {
   min-height: 44px;
@@ -88,8 +88,7 @@ main {
   gap: 6px;
 }
 .help:hover,
-.back:hover,
-.reload:hover {
+.back:hover {
   color: var(--accent);
 }
 .hero {
@@ -253,8 +252,7 @@ h2 {
 .storage-note,
 .status,
 .muted,
-.hint,
-.line small {
+.hint {
   color: var(--muted);
 }
 .meta {
@@ -436,49 +434,6 @@ dialog::backdrop {
     transform: rotate(360deg);
   }
 }
-.event-info {
-  background: #144f40;
-  color: white;
-  border-radius: 20px;
-  padding: 26px 30px;
-}
-.event-info p {
-  color: #d5efe0;
-  font-size: 14px;
-  margin-top: 4px;
-}
-.event-info .tag {
-  margin-bottom: 8px;
-  background: #296453;
-  color: white;
-}
-.amount {
-  border-top: 1px solid #ffffff32;
-  margin-top: 19px;
-  padding-top: 15px;
-  font-size: 30px;
-  font-weight: 780;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 5px;
-  flex-wrap: wrap;
-}
-.amount span {
-  font-size: 14px;
-  font-weight: 550;
-}
-.reload {
-  justify-content: center;
-  color: white;
-  border-radius: 12px;
-  background: #ffffff14;
-  min-width: 44px;
-}
-.reload:hover {
-  color: white;
-  background: #ffffff33;
-}
 .section {
   margin: 16px 0;
   padding: 24px 28px;
@@ -526,32 +481,6 @@ dialog::backdrop {
 }
 .invite-actions .primary {
   flex: 1;
-}
-.round h3 {
-  font-size: 15px;
-  font-weight: 670;
-}
-.round + .round,
-.line + .line {
-  border-top: 1px solid var(--line);
-  margin-top: 8px;
-  padding-top: 12px;
-}
-.line {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 5px 0;
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-.line small {
-  margin-left: auto;
-}
-.line b {
-  min-width: 80px;
-  text-align: right;
 }
 @media (max-width: 850px) {
   .hero {
@@ -674,8 +603,7 @@ dialog::backdrop {
   .storage-note svg {
     width: 14px;
   }
-  .panel,
-  .event-info {
+  .panel {
     padding: 22px 18px;
     border-radius: 16px;
   }
@@ -707,12 +635,6 @@ dialog::backdrop {
   .hint,
   .event-form small {
     font-size: 12px;
-  }
-  .amount {
-    font-size: 26px;
-  }
-  .line {
-    font-size: 14px;
   }
 }
 @media (max-width: 380px) {
