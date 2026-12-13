@@ -224,33 +224,39 @@ export type Database = {
       }
       members: {
         Row: {
+          claim_key: string | null
           display_name: string
           event_id: string
           group_id: string | null
           id: string
           joined_at: string
           left_at: string | null
+          registration: string
           seat: number
           user_id: string | null
         }
         ComputedFields: never
         Insert: {
+          claim_key?: string | null
           display_name: string
           event_id: string
           group_id?: string | null
           id?: string
           joined_at?: string
           left_at?: string | null
+          registration?: string
           seat: number
           user_id?: string | null
         }
         Update: {
+          claim_key?: string | null
           display_name?: string
           event_id?: string
           group_id?: string | null
           id?: string
           joined_at?: string
           left_at?: string | null
+          registration?: string
           seat?: number
           user_id?: string | null
         }
@@ -380,6 +386,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_pending_members: {
+        Args: { p_event: string; p_names: string[]; p_version: number }
+        Returns: undefined
+      }
       add_round: {
         Args: {
           p_event: string
@@ -403,6 +413,10 @@ export type Database = {
         Args: { p_event: string; p_pause: boolean; p_version: number }
         Returns: undefined
       }
+      claim_member: {
+        Args: { p_code: string; p_key: string }
+        Returns: string
+      }
       create_event: {
         Args: { p_id: string; p_name: string; p_title: string }
         Returns: string
@@ -413,6 +427,17 @@ export type Database = {
           closed: boolean
           full_event: boolean
           joined_id: string
+          title: string
+        }[]
+      }
+      invite_options: {
+        Args: { p_code: string }
+        Returns: {
+          choices: Json
+          closed: boolean
+          full_event: boolean
+          joined_id: string
+          paused: boolean
           title: string
         }[]
       }
@@ -454,6 +479,10 @@ export type Database = {
           limited: boolean
           replacement_code: string
         }[]
+      }
+      release_member: {
+        Args: { p_event: string; p_member: string; p_version: number }
+        Returns: undefined
       }
       save_expense: {
         Args: {

@@ -40,6 +40,7 @@ import {
 import { historyTime } from "@/lib/history";
 import { nextRoundName } from "@/lib/rounds";
 import { InviteActions, InviteConfirmation } from "./invite-controls";
+import { MemberEditor } from "./member-editor";
 import { Settlement } from "./settlement";
 import { BillForm } from "./bill-form";
 import { LedgerSheet, RoundForm, GroupForm } from "./ledger-sheet";
@@ -64,6 +65,7 @@ const RecoverySheet = dynamic(
 type Editor = { event: EventDetails } & (
   | { kind: "bill"; round: Round; bill?: Bill }
   | { kind: "team" | "menu" | "mine" | "all" }
+  | { kind: "members"; release?: EventDetails["members"][number] }
   | { kind: "invite"; pause: boolean }
   | { kind: "history" }
   | { kind: "recovery" }
@@ -390,6 +392,7 @@ export function EventBoard({
   );
   const latest = event.rounds.at(-1);
   const editable = !event.closed_at;
+  const organizer = !!live && event.creator[0]?.actor_member_id === event.me;
   const canAdd = editable && count < 50;
   const locked = !!error || updating;
   const joined =
@@ -404,6 +407,11 @@ export function EventBoard({
   // 更新通知が届かない場合や、保存後に応答が途切れた場合も、書き直す前に再取得する。
   const formProps = { actions, onClose, stale, onSaveError: retry };
   const team = () => setEditor({ kind: "team", event });
+  function returnToTeam(saved: boolean) {
+    if (saved && draftEvent) live?.refresh(draftEvent.version + 1);
+    else if (error) retry();
+    team();
+  }
   return (
     <>
       <header className="board-bar">
@@ -463,12 +471,18 @@ export function EventBoard({
       {editable && (!count || event.members.length === 1) && (
         <button className="people-cta" type="button" onClick={team}>
           <UserRoundPlus size={19} />
-          {event.invite_paused ? "参加者・招待停止中" : "メンバーを招待"}
+          {organizer
+            ? "メンバーを追加・招待"
+            : event.invite_paused
+              ? "参加者・招待停止中"
+              : "メンバーを招待"}
         </button>
       )}
       {editable && event.members.length === 1 && (
         <p className="solo-hint">
-          今は自分だけです。先に会計を登録した場合は、参加後に履歴から割る人を追加できます。
+          {organizer
+            ? "名前を先に追加すると、みんなの参加を待たずに割り勘できます。"
+            : "先に会計を登録した場合は、参加後に履歴から割る人を追加できます。"}
         </p>
       )}
       {count > 0 && (
@@ -533,6 +547,17 @@ export function EventBoard({
               manage={(pause) => setEditor({ kind: "invite", event, pause })}
             />
           )}
+          {organizer && editable && event.members.length < 20 && (
+            <button
+              className="add-members"
+              type="button"
+              disabled={locked}
+              onClick={() => setEditor({ kind: "members", event })}
+            >
+              <Plus size={19} />
+              メンバーを追加
+            </button>
+          )}
           <ul className="people">
             {event.members.map((m) => (
               <li key={m.id}>
@@ -541,6 +566,30 @@ export function EventBoard({
                   {m.label}
                   {m.group && <small>{m.group}</small>}
                 </div>
+                {live && (
+                  <small
+                    className={
+                      m.registration === "pending"
+                        ? "member-status waiting"
+                        : "member-status"
+                    }
+                  >
+                    {m.registration === "pending" ? "未参加" : "参加済み"}
+                  </small>
+                )}
+                {organizer && editable && m.registration === "claimed" && (
+                  <button
+                    type="button"
+                    disabled={locked}
+                    className="text-action release-member"
+                    aria-label={m.label + "の参加を解除"}
+                    onClick={() =>
+                      setEditor({ kind: "members", event, release: m })
+                    }
+                  >
+                    解除
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -568,6 +617,16 @@ export function EventBoard({
           )}
         </LedgerSheet>
       )}
+      {editor?.kind === "members" && live && (
+        <MemberEditor
+          event={editor.event}
+          release={editor.release}
+          disabled={locked}
+          stale={stale}
+          onSaveError={retry}
+          onClose={returnToTeam}
+        />
+      )}
       {editor?.kind === "invite" && live && (
         <InviteConfirmation
           event={editor.event}
@@ -575,11 +634,7 @@ export function EventBoard({
           stale={stale}
           disabled={locked}
           onSaveError={retry}
-          onClose={(saved) => {
-            if (saved) live.refresh(editor.event.version + 1);
-            else if (error) retry();
-            team();
-          }}
+          onClose={returnToTeam}
         />
       )}
       {editor?.kind === "menu" && (

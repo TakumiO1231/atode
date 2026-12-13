@@ -59,10 +59,20 @@ function handleError(error: { message: string; code?: string } | null) {
       throw new EventError("このイベントは定員の20人に達しました。");
     case "event_closed":
       throw new EventError("このイベントは終了しました。");
-    case "organizer_only":
+    case "claim_unavailable":
       throw new EventError(
-        "招待リンクを管理できるのはイベントの作成者だけです。",
+        "この名前はすでに選ばれたか、登録が変更されました。最新の一覧を確認してください。",
       );
+    case "already_joined":
+      throw new EventError(
+        "このブラウザではすでに参加しています。招待を開き直してください。",
+      );
+    case "release_unavailable":
+      throw new EventError(
+        "この人の参加は解除できません。最新の一覧を確認してください。",
+      );
+    case "organizer_only":
+      throw new EventError("この操作はイベントの作成者だけが行えます。");
     case "invite_paused":
       throw new EventError(
         "新規参加を停止しています。作成者に確認してください。",
@@ -157,26 +167,74 @@ export async function checkInvite(code: string) {
     throw new EventError("招待リンクを最初から最後まで開いてください。");
   await ensureSession();
   const { data, error } = await db()
-    .rpc("invite_status", { p_code: code })
+    .rpc("invite_options", { p_code: code })
     .maybeSingle();
   handleError(error);
   if (!data)
     throw new EventError(
       "この招待リンクは使えません。参加者に最新のリンクをもらってください。",
     );
-  // 新規参加を停止していても、既存の参加者が機種変更した場合は復旧できる。
+  const choices = Array.isArray(data.choices)
+    ? data.choices.flatMap((item) => {
+        if (
+          !item ||
+          typeof item !== "object" ||
+          Array.isArray(item) ||
+          typeof item.name !== "string" ||
+          typeof item.key !== "string" ||
+          !uuid.test(item.key)
+        )
+          return [];
+        return [{ key: item.key, name: item.name }];
+      })
+    : [];
+  // 満員でも追加済みの人は同じ枠を引き継げる。停止中も復旧コードは利用できる。
   return {
     code,
     title: data.title,
     joinedId: data.joined_id || null,
+    choices,
+    full: data.full_event,
     unavailable: data.paused
       ? "新規参加は停止中です。参加済みの方は復旧コードで戻れます。"
       : data.closed
         ? "このイベントは終了しました。"
-        : data.full_event
+        : data.full_event && !choices.length
           ? "このイベントは定員の20人に達しました。"
           : null,
   };
+}
+
+export async function addPendingMembers(event: EventDetails, names: string[]) {
+  const { error } = await db().rpc("add_pending_members", {
+    p_event: event.id,
+    p_version: event.version,
+    p_names: names,
+  });
+  handleError(error);
+}
+
+export async function releaseMember(event: EventDetails, id: string) {
+  const { error } = await db().rpc("release_member", {
+    p_event: event.id,
+    p_version: event.version,
+    p_member: id,
+  });
+  handleError(error);
+}
+
+export async function claimMember(code: string, key: string) {
+  await ensureSession();
+  const { data, error } = await db().rpc("claim_member", {
+    p_code: code,
+    p_key: key,
+  });
+  handleError(error);
+  if (!data)
+    throw new EventError(
+      "参加できませんでした。招待リンクを確認してください。",
+    );
+  return data;
 }
 
 export async function changeInvite(event: EventDetails, pause: boolean) {

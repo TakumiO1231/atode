@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  ChevronRight,
+  Plus,
   Check,
   Copy,
   Eye,
@@ -14,6 +16,7 @@ import {
 } from "lucide-react";
 import {
   type checkInvite,
+  claimMember,
   EventError,
   explain,
   issueRecoveryCode,
@@ -332,6 +335,103 @@ function Restore({ invite, cancel }: { invite: Invite; cancel: () => void }) {
   );
 }
 
+function ChooseName({ invite }: { invite: Invite }) {
+  const router = useRouter();
+  const [choice, setChoice] = useState<Invite["choices"][number] | "new">();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const lock = useRef(false);
+
+  function back() {
+    setChoice(undefined);
+    setError("");
+  }
+
+  async function join(key: string) {
+    if (lock.current) return;
+    lock.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      const id = await claimMember(invite.code, key);
+      router.replace("/events/" + id);
+    } catch (err) {
+      lock.current = false;
+      setSaving(false);
+      setError(explain(err));
+    }
+  }
+
+  if (choice === "new")
+    return (
+      <>
+        <EventForm invite={invite} />
+        <button type="button" className="text-action" onClick={back}>
+          名前の一覧に戻る
+        </button>
+      </>
+    );
+
+  return (
+    <section className="event-form invitation choose-name">
+      <h1>{invite.title}</h1>
+      {choice ? (
+        <>
+          <p className="invited">この名前で参加しますか？</p>
+          <div className="invite-title">{choice.name}</div>
+          <p className="hint">
+            この人の立替額と負担額を引き継ぎます。参加すると、このイベントの会計を全員で閲覧・編集できます。
+          </p>
+          {error && <Problem message={error} retry={() => location.reload()} />}
+          <button
+            type="button"
+            className="primary"
+            disabled={saving}
+            onClick={() => join(choice.key)}
+          >
+            {saving ? "参加中…" : "この名前で参加する"} <ArrowRight size={18} />
+          </button>
+          <button
+            type="button"
+            className="text-action"
+            disabled={saving}
+            onClick={back}
+          >
+            選び直す
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="invited">あなたは誰ですか？</p>
+          <ul className="name-options">
+            {invite.choices.map((person) => (
+              <li key={person.key}>
+                <button type="button" onClick={() => setChoice(person)}>
+                  <span>{person.name}</span>
+                  <ChevronRight size={20} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {invite.full ? (
+            <p className="hint">
+              定員の20人に達しています。登録済みの名前を選んでください。
+            </p>
+          ) : (
+            <button
+              type="button"
+              className="text-action join-new"
+              onClick={() => setChoice("new")}
+            >
+              <Plus size={18} /> 新しく参加する
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function InvitePanel({ invite }: { invite: Invite }) {
   const [restore, setRestore] = useState(false);
   if (restore)
@@ -343,6 +443,8 @@ export function InvitePanel({ invite }: { invite: Invite }) {
           <h1>{invite.title}</h1>
           <Problem message={invite.unavailable} />
         </section>
+      ) : invite.choices.length ? (
+        <ChooseName invite={invite} />
       ) : (
         <EventForm invite={invite} />
       )}

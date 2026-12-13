@@ -173,6 +173,31 @@ test("会計入力の途中で複数人が合流しても、他の変更がな�
     expect(onlyMembersJoined(before, changed)).toBe(false);
 });
 
+test("入力中の名前の選択・解除では割る人を変えず、別の更新を見逃さない", () => {
+  const data = demoEvent();
+  data.members[0].registration = "pending";
+  const before = details(data);
+  const after = {
+    ...before,
+    version: before.version + 1,
+    members: before.members.map((member, index) =>
+      index === 0 ? { ...member, registration: "claimed" } : member,
+    ),
+  };
+  expect(onlyMembersJoined(before, after)).toBe(true);
+  expect(
+    onlyMembersJoined(after, { ...before, version: after.version + 1 }),
+  ).toBe(true);
+  expect(
+    onlyMembersJoined(before, { ...after, version: after.version + 1 }),
+  ).toBe(false);
+  const extra = details(joinSample(data, "途中参加"));
+  extra.members.at(-1)!.registration = "claimed";
+  expect(
+    onlyMembersJoined(before, { ...extra, version: before.version + 2 }),
+  ).toBe(true);
+});
+
 test("入力中に合流した人は未選択なら次回から、選択時は今回から負担する", () => {
   const data = demoEvent(),
     before = details(data);

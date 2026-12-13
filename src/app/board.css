@@ -688,3 +688,91 @@
 .invite-manage button:last-child {
   color: #9c421e;
 }
+
+/* 事前に登録した名前と本人の参加 */
+.ledger-sheet .add-members {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 46px;
+  margin: 14px 0 12px;
+  border-radius: 12px;
+  background: var(--light);
+  color: var(--accent);
+  font-weight: 690;
+  font-size: 15px;
+}
+.people .member-status {
+  flex: none;
+  margin: 0 0 0 auto;
+}
+.people .waiting {
+  color: #90511b;
+  background: #fff1db;
+  padding: 3px 8px;
+  border-radius: 8px;
+}
+.people .release-member {
+  min-width: 44px;
+  flex: none;
+}
+.member-names {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  background: var(--paper);
+  border: 1px solid #bfcec5;
+  margin-top: 8px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  font-size: 16px;
+  line-height: 1.65;
+  font-weight: 500;
+}
+.member-names:focus {
+  outline: 2px solid var(--accent);
+}
+.choose-name h1 {
+  overflow-wrap: anywhere;
+}
+.choose-name .invited {
+  margin: 18px 0;
+}
+.name-options {
+  display: grid;
+  gap: 9px;
+  text-align: left;
+  margin: 0 auto;
+}
+.name-options button {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  background: white;
+  text-align: left;
+  border: 1px solid #c6d9cf;
+  border-radius: 14px;
+  padding: 13px 16px;
+  min-height: 54px;
+  font-weight: 690;
+  overflow-wrap: anywhere;
+}
+.name-options button:hover, .name-options button:active, .add-members:hover {
+  background: #edf8f1;
+  border-color: var(--accent);
+}
+.name-options svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.choose-name .text-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 10px;
+  font-size: 15px;
+}

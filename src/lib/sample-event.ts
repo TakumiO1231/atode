@@ -22,6 +22,7 @@ function sampleMember(seat: number) {
     display_name: names[seat - 1] ?? "メンバー" + seat,
     group_id: null,
     left_at: null,
+    registration: "direct",
   };
 }
 

@@ -1,12 +1,22 @@
 import type { Allocation } from "./calculation/allocation";
 import type { Bill, EventDetails, Round } from "./events";
 
-// 参加で版が1つ進む。他の書き込みが混ざったら、古い入力で上書きしない。
+// 人の追加・名前の引き継ぎ・解除は1人につき1版。会計やグループの更新が混ざったら再確認する。
 export function onlyMembersJoined(before: EventDetails, after: EventDetails) {
   const added = after.members.length - before.members.length;
+  const registrations = new Map(
+    before.members.map((m) => [m.id, m.registration]),
+  );
+  const changes = after.members.filter((member) => {
+    const old = registrations.get(member.id);
+    return old
+      ? old !== member.registration
+      : member.registration === "claimed";
+  }).length;
   if (
-    added <= 0 ||
-    after.version - before.version !== added ||
+    added < 0 ||
+    added + changes === 0 ||
+    after.version - before.version !== added + changes ||
     before.id !== after.id ||
     before.me !== after.me ||
     before.closed_at ||
