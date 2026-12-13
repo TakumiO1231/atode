@@ -35,7 +35,11 @@ import {
   type Bill,
 } from "@/lib/events";
 import { Brand, Busy, Problem } from "./shell";
-import { orderedBills, summaryOfBill } from "@/lib/bill-input";
+import {
+  onlyMembersJoined,
+  orderedBills,
+  summaryOfBill,
+} from "@/lib/bill-input";
 import { historyTime } from "@/lib/history";
 import { nextRoundName } from "@/lib/rounds";
 import { Settlement } from "./settlement";
@@ -187,24 +191,33 @@ export function EventView({ id }: { id: string }) {
     let active = true;
     let channel: ReturnType<ReturnType<typeof db>["channel"]> | undefined;
     let current: AbortController | undefined;
+    let last: Awaited<ReturnType<typeof loadEvent>> | undefined;
+    let wakeup: number | undefined;
     let version = 0;
     let pendingVersion = 0;
 
     // 保存完了と同期通知が同じ変更を知らせる。どちらが先でも明細は一度だけ取得する。
-    async function reload(expected?: number) {
+    async function reload(expected?: number, checkFirst = false) {
       if (
         !active ||
         (expected && expected <= Math.max(version, pendingVersion))
       )
         return;
+      window.clearTimeout(wakeup);
       current?.abort();
       current = new AbortController();
       const { signal } = current;
       pendingVersion = expected ?? 0;
       if (expected) setUpdating(true);
       try {
-        const latest = await loadEvent(id, signal);
+        const result = await loadEvent(
+          id,
+          signal,
+          checkFirst ? last : undefined,
+        );
         if (signal.aborted) return;
+        last = result;
+        const latest = result.data;
         version = latest.version;
         setEvent((previous) =>
           previous?.version === latest.version && previous.me === latest.me
@@ -229,13 +242,14 @@ export function EventView({ id }: { id: string }) {
             )
             .subscribe((status) => {
               // 接続が確立するまでの変更や、切断中の変更も取得する。
-              if (status === "SUBSCRIBED") void reload();
+              if (status === "SUBSCRIBED") void reload(undefined, true);
             });
         }
       } catch (err) {
         if (signal.aborted) return;
         if (err instanceof EventError) {
           version = 0;
+          last = undefined;
           setEvent(undefined);
         }
         setError(explain(err));
@@ -248,7 +262,10 @@ export function EventView({ id }: { id: string }) {
     }
 
     refresh.current = reload;
-    const onFocus = () => void reload();
+    const onFocus = () => {
+      window.clearTimeout(wakeup);
+      wakeup = window.setTimeout(() => void reload(undefined, true), 40);
+    };
     void reload();
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onFocus);
@@ -258,6 +275,7 @@ export function EventView({ id }: { id: string }) {
     window.addEventListener("pageshow", onPageShow);
     return () => {
       active = false;
+      window.clearTimeout(wakeup);
       current?.abort();
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onFocus);
@@ -277,6 +295,7 @@ export function EventView({ id }: { id: string }) {
     );
   return (
     <EventBoard
+      key={event.me}
       event={event}
       live={{ error, updating, refresh: (version) => refresh.current(version) }}
       actions={eventActions}
@@ -449,12 +468,17 @@ export function EventBoard({
   const editable = !event.closed_at;
   const canAdd = editable && count < 50;
   const locked = !!error || updating;
+  const joined =
+    editor?.kind === "bill" && onlyMembersJoined(editor.event, event);
+  const draftEvent = joined ? event : editor?.event;
   function onClose(saved: boolean) {
     setEditor(undefined);
-    if (saved && editor) live?.refresh(editor.event.version + 1);
+    if (saved && draftEvent) live?.refresh(draftEvent.version + 1);
     else if (error) retry();
   }
-  const stale = event.version !== editor?.event.version;
+  const stale = event.version !== draftEvent?.version;
+  // 更新通知が届かない場合や、保存後に応答が途切れた場合も、書き直す前に再取得する。
+  const formProps = { actions, onClose, stale, onSaveError: retry };
   const team = () => setEditor({ kind: "team", event });
   return (
     <>
@@ -685,12 +709,7 @@ export function EventBoard({
         <RecoverySheet id={event.id} onDismiss={() => onClose(false)} />
       )}
       {editor?.kind === "status" && (
-        <StatusForm
-          actions={actions}
-          event={editor.event}
-          onClose={onClose}
-          stale={stale}
-        />
+        <StatusForm {...formProps} event={editor.event} />
       )}
       {editor?.kind === "receipt" && (
         <BillDetails
@@ -702,29 +721,18 @@ export function EventBoard({
       )}
       {editor?.kind === "bill" && (
         <BillForm
-          actions={actions}
+          {...formProps}
           event={editor.event}
+          current={joined ? event : editor.event}
           round={editor.round}
           bill={editor.bill}
-          stale={stale}
-          onClose={onClose}
         />
       )}
       {editor?.kind === "groups" && (
-        <GroupForm
-          actions={actions}
-          event={editor.event}
-          stale={stale}
-          onClose={onClose}
-        />
+        <GroupForm {...formProps} event={editor.event} />
       )}
       {editor?.kind === "round" && (
-        <RoundForm
-          actions={actions}
-          event={editor.event}
-          stale={stale}
-          onClose={onClose}
-        />
+        <RoundForm {...formProps} event={editor.event} />
       )}
     </>
   );

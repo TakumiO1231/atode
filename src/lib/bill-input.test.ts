@@ -5,6 +5,7 @@ import {
   billDestination,
   defaultShares,
   orderedBills,
+  onlyMembersJoined,
   parseAmount,
   summaryOfBill,
 } from "./bill-input";
@@ -153,4 +154,52 @@ test("割り勘対象外の人が立て替えても支払いが失われない",
     paid: 6000,
     yen: 0,
   });
+});
+
+test("会計入力の途中で複数人が合流しても、他の変更がなければ入力を続けられる", () => {
+  const data = demoEvent(),
+    before = details(data);
+  const joined = details(joinSample(joinSample(data, "合流1"), "合流2"));
+  expect(onlyMembersJoined(before, joined)).toBe(true);
+  for (const changed of [
+    before,
+    { ...joined, version: joined.version + 1 },
+    { ...joined, id: "other" },
+    { ...joined, me: joined.members[2].id },
+    { ...joined, closed_at: "2026-12-01" },
+    { ...joined, members: joined.members.slice(1) },
+    { ...joined, rounds: [] },
+  ])
+    expect(onlyMembersJoined(before, changed)).toBe(false);
+});
+
+test("入力中に合流した人は未選択なら次回から、選択時は今回から負担する", () => {
+  const data = demoEvent(),
+    before = details(data);
+  const joined = joinSample(data, "合流");
+  const now = details(joined);
+  const late = now.members.at(-1)!.id;
+  const ids = before.members.slice(0, 3).map((m) => m.id);
+  const destination = (selected: string[]) =>
+    billDestination(
+      now.rounds[0],
+      split(now, selected),
+      false,
+      new Set([late]),
+    );
+  const { rows, newRound } = destination(ids);
+  expect(newRound).toBe(false);
+  expect(rows.map((r) => r.yen)).toEqual([2000, 2000, 2000, 0]);
+  expect(destination([...ids, late]).rows.at(-1)?.yen).toBe(1500);
+  const after = saveSampleBill(joined, {
+    round_id: now.rounds[0].id,
+    id: "bill-next",
+    title: "食事",
+    total_yen: 6000,
+    rounding_unit: 1,
+    rounding_mode: "nearest",
+    remainder_member_id: null,
+    entries: rows,
+  });
+  expect(defaultShares(details(after).rounds[0])).toEqual([...ids, late]);
 });

@@ -1,7 +1,11 @@
 import { createBrowserClient } from "./supabase/client";
 import type { Allocation, RoundingMode } from "./calculation/allocation";
 import type { Unit } from "./calculation/types";
-import { readSummaries } from "./event-list";
+import {
+  readSummaries,
+  summariesUnchanged,
+  type EventSummary,
+} from "./event-list";
 import { uuid } from "./uuid";
 import { displayRecoveryCode, normalizeRecoveryCode } from "./recovery";
 import type { EventSnapshot } from "./supabase/event-snapshot";
@@ -27,7 +31,7 @@ function handleError(error: { message: string; code?: string } | null) {
       );
     case "event_changed":
       throw new EventError(
-        "ほかの人が更新しました。最新の内容を確認してから、もう一度入力してください。",
+        "ほかの人が更新しました。内容を確認してから、もう一度保存してください。",
       );
     case "expense_limit":
       throw new EventError("1イベントに登録できる会計は50件までです。");
@@ -197,17 +201,38 @@ export async function joinEvent(code: string, name: string) {
   return data;
 }
 
-export async function loadEvents(signal?: AbortSignal) {
+type Loaded<T> = { viewer: string; data: T };
+
+export async function loadEvents(
+  signal: AbortSignal,
+  previous?: Loaded<EventSummary[]>,
+): Promise<Loaded<EventSummary[]>> {
   if (
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
     !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
   )
-    return [];
-  if (!(await hasSession())) return [];
-  return readSummaries(db(), signal);
+    return { viewer: "", data: [] };
+  const {
+    data: { session },
+    error,
+  } = await db().auth.getSession();
+  handleError(error);
+  if (!session) return { viewer: "", data: [] };
+  const viewer = session.user.id;
+  if (
+    previous?.viewer === viewer &&
+    (await summariesUnchanged(db(), previous.data, signal))
+  )
+    return previous;
+  signal.throwIfAborted();
+  return { viewer, data: await readSummaries(db(), signal) };
 }
 
-export async function loadEvent(id: string, signal?: AbortSignal) {
+export async function loadEvent(
+  id: string,
+  signal: AbortSignal,
+  previous?: Loaded<EventDetails>,
+): Promise<Loaded<EventDetails>> {
   const unavailable =
     "イベントを開けません。参加したブラウザで開いてください。機種変更した方は招待リンクから復旧できます。";
   if (!uuid.test(id)) throw new EventError(unavailable);
@@ -217,6 +242,20 @@ export async function loadEvent(id: string, signal?: AbortSignal) {
   } = await db().auth.getSession();
   handleError(error);
   if (!session) throw new EventError(unavailable);
+  const viewer = session.user.id;
+  // 同一画面の復帰・通知の再接続時だけ、本人の権限で版を照合する。
+  if (previous?.viewer === viewer && previous.data.id === id) {
+    const result = await db()
+      .from("events")
+      .select("version")
+      .eq("id", id)
+      .abortSignal(signal)
+      .maybeSingle();
+    if (!result.error && result.data?.version === previous.data.version)
+      return previous;
+    if (!result.error && !result.data) throw new EventError(unavailable);
+  }
+  signal.throwIfAborted();
   const response = await fetch("/api/event?id=" + id, {
     signal,
     headers: { Authorization: "Bearer " + session.access_token },
@@ -226,7 +265,7 @@ export async function loadEvent(id: string, signal?: AbortSignal) {
   if ([401, 403, 404].includes(response.status))
     throw new EventError(unavailable);
   if (!response.ok) throw new Error("event_load_failed");
-  return eventDetails(await response.json());
+  return { viewer, data: eventDetails(await response.json()) };
 }
 
 export function eventDetails(data: EventSnapshot) {

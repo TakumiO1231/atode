@@ -10,6 +10,7 @@ export type EditorProps = {
   actions: typeof eventActions;
   event: EventDetails;
   onClose: (saved: boolean) => void;
+  onSaveError: () => void;
   stale: boolean;
 };
 
@@ -18,6 +19,7 @@ export function LedgerSheet({
   billOptions,
   button,
   onClose,
+  onSaveError,
   children,
   disabled = false,
   stale = false,
@@ -28,6 +30,7 @@ export function LedgerSheet({
   children: ReactNode;
   disabled?: boolean;
   onClose: EditorProps["onClose"];
+  onSaveError?: EditorProps["onSaveError"];
 } & (
   | { button: string; save: () => Promise<void>; stale: boolean }
   | { button?: never; save?: never; stale?: boolean }
@@ -66,6 +69,7 @@ export function LedgerSheet({
             onClose(true);
           } catch (err) {
             setError(explain(err));
+            onSaveError?.();
             lock.current = false;
             setSaving(false);
           }
@@ -90,7 +94,9 @@ export function LedgerSheet({
           <footer>
             {stale && !saving ? (
               <p role="alert" className="problem">
-                ほかの人が更新しました。閉じて最新の内容を確認してください。
+                {error
+                  ? "更新がありました。閉じて保存内容を確認してください。"
+                  : "ほかの人が更新しました。閉じて最新の内容を確認してください。"}
               </p>
             ) : (
               error && (
@@ -163,7 +169,13 @@ export function MemberChoices({
   );
 }
 
-export function RoundForm({ event, onClose, stale, actions }: EditorProps) {
+export function RoundForm({
+  event,
+  onClose,
+  stale,
+  actions,
+  onSaveError,
+}: EditorProps) {
   const defaultName = nextRoundName(event.rounds.length);
   const [title, setTitle] = useState("");
   const [ids, setIds] = useState(() => continuingMembers(event));
@@ -172,6 +184,7 @@ export function RoundForm({ event, onClose, stale, actions }: EditorProps) {
       heading={defaultName + "のメンバー"}
       button="このメンバーで追加"
       onClose={onClose}
+      onSaveError={onSaveError}
       stale={stale}
       disabled={!ids.length}
       save={() => actions.addRound(event, title.trim() || defaultName, ids)}
@@ -194,7 +207,13 @@ export function RoundForm({ event, onClose, stale, actions }: EditorProps) {
   );
 }
 
-export function GroupForm({ event, onClose, stale, actions }: EditorProps) {
+export function GroupForm({
+  event,
+  onClose,
+  stale,
+  actions,
+  onSaveError,
+}: EditorProps) {
   const [names, setNames] = useState<Record<string, string>>(() =>
     Object.fromEntries(event.members.map((m) => [m.id, m.group])),
   );
@@ -203,6 +222,7 @@ export function GroupForm({ event, onClose, stale, actions }: EditorProps) {
       heading="グループを設定"
       button="設定を保存"
       onClose={onClose}
+      onSaveError={onSaveError}
       stale={stale}
       save={() =>
         actions.setGroups(

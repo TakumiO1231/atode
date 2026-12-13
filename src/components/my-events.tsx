@@ -43,15 +43,20 @@ export function MyEvents() {
   useEffect(() => {
     let current: AbortController | undefined;
     let channel: ReturnType<ReturnType<typeof db>["channel"]> | undefined;
+    let last: Awaited<ReturnType<typeof loadEvents>> | undefined;
+    let wakeup: number | undefined;
     let alive = true;
-    async function refresh() {
+    async function refresh(checkFirst = false) {
       if (!alive) return;
+      window.clearTimeout(wakeup);
       current?.abort();
       current = new AbortController();
       const { signal } = current;
       try {
-        const data = await loadEvents(signal);
+        const loaded = await loadEvents(signal, checkFirst ? last : undefined);
         if (signal.aborted) return;
+        last = loaded;
+        const data = loaded.data;
         setEvents(data);
         setError("");
         if (data.length && !channel) {
@@ -63,7 +68,7 @@ export function MyEvents() {
               () => void refresh(),
             )
             .subscribe((status) => {
-              if (status === "SUBSCRIBED") void refresh();
+              if (status === "SUBSCRIBED") void refresh(true);
             });
         }
       } catch (err) {
@@ -71,19 +76,24 @@ export function MyEvents() {
       }
     }
     void refresh();
+    const onFocus = () => {
+      window.clearTimeout(wakeup);
+      wakeup = window.setTimeout(() => void refresh(true), 40);
+    };
     const onPageShow = (e: PageTransitionEvent) => {
-      if (e.persisted) void refresh();
+      if (e.persisted) onFocus();
     };
     window.addEventListener("pageshow", onPageShow);
-    window.addEventListener("focus", refresh);
-    window.addEventListener("online", refresh);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onFocus);
     return () => {
       alive = false;
+      window.clearTimeout(wakeup);
       current?.abort();
       if (channel) void db().removeChannel(channel);
       window.removeEventListener("pageshow", onPageShow);
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener("online", refresh);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onFocus);
     };
   }, [attempt]);
 

@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 import { balances } from "../calculation/balance";
-import { planTransfers } from "../calculation/transfers";
+import { createTransferPlanner } from "../calculation/shared-plan";
+
+const planTransfers = createTransferPlanner();
 
 // 表示する会計と同じ読み取り結果で計算する。ブラウザから金額や送金先を受け取らない。
 export async function readEventSnapshot(

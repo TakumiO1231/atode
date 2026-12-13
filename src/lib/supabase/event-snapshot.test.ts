@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "vitest";
+import { createLiveEventReader } from "./live-event";
 import { readEventSnapshot } from "./event-snapshot";
 import type { Database } from "./database.types";
 
@@ -10,6 +11,7 @@ function example() {
   ];
   return {
     id: "example",
+    created_at: "2026-01-01T00:00:00Z",
     version: 1,
     members,
     rounds: [
@@ -32,6 +34,7 @@ function example() {
 function clientWith(
   role: string | null,
   data: ReturnType<typeof example> | null,
+  queries?: string[],
 ) {
   return createClient<Database>("https://example.invalid", "test-only", {
     accessToken: async () => "test-session",
@@ -51,6 +54,22 @@ function clientWith(
           url.pathname === "/rest/v1/events" &&
           url.searchParams.get("id") === "eq.example"
         ) {
+          const select = url.searchParams.get("select");
+          if (select === "id,version,created_at") {
+            queries?.push("scope");
+            return Response.json(
+              data
+                ? [
+                    {
+                      id: data.id,
+                      version: data.version,
+                      created_at: data.created_at,
+                    },
+                  ]
+                : [],
+            );
+          }
+          queries?.push("detail");
           return Response.json(data ? [data] : []);
         }
         return Response.json({}, { status: 400 });
@@ -99,4 +118,46 @@ test("会計額と立替合計、立替と負担、参加者のどれが不一�
   await expect(
     readEventSnapshot(clientWith("a", data), "example"),
   ).rejects.toThrow("unknown_member");
+});
+
+test("同時に開いても権限と本人を個別に確認し、完了後は共有しない", async () => {
+  const read = createLiveEventReader();
+  const queries: string[] = [];
+  const shared = example();
+  const [a, b, denied, missing, inactive] = await Promise.all([
+    read(clientWith("a", shared, queries), "example"),
+    read(clientWith("b", shared, queries), "example"),
+    read(clientWith(null, shared, queries), "example"),
+    read(clientWith("b", null, queries), "example"),
+    read(clientWith("stranger", shared, queries), "example"),
+  ]);
+  expect(a?.me).toBe("a");
+  expect(b?.me).toBe("b");
+  expect(b?.settlement).toEqual(a?.settlement);
+  expect([denied, missing, inactive]).toEqual([null, null, null]);
+  expect(queries.filter((q) => q === "detail")).toHaveLength(1);
+  expect(queries.filter((q) => q === "scope")).toHaveLength(4);
+  await read(clientWith("b", shared, queries), "example");
+  expect(queries.at(-1)).toBe("detail");
+});
+
+test("読み込み中に版か作成日時が異なる場合と、先行者が不参加の場合は再取得する", async () => {
+  for (const source of [
+    null,
+    { ...example(), version: 2 },
+    { ...example(), created_at: "earlier" },
+  ]) {
+    const read = createLiveEventReader();
+    const queries: string[] = [];
+    const [, actual] = await Promise.all([
+      read(clientWith("a", source, queries), "example"),
+      read(clientWith("b", example(), queries), "example"),
+    ]);
+    expect(actual).toMatchObject({
+      version: 1,
+      me: "b",
+      created_at: example().created_at,
+    });
+    expect(queries.filter((q) => q === "detail")).toHaveLength(2);
+  }
 });

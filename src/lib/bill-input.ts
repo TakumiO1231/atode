@@ -1,6 +1,26 @@
 import type { Allocation } from "./calculation/allocation";
 import type { Bill, EventDetails, Round } from "./events";
 
+// 参加で版が1つ進む。他の書き込みが混ざったら、古い入力で上書きしない。
+export function onlyMembersJoined(before: EventDetails, after: EventDetails) {
+  const added = after.members.length - before.members.length;
+  if (
+    added <= 0 ||
+    after.version - before.version !== added ||
+    before.id !== after.id ||
+    before.me !== after.me ||
+    before.closed_at ||
+    after.closed_at ||
+    before.rounds.length !== after.rounds.length
+  )
+    return false;
+  const active = new Set(after.members.map((m) => m.id));
+  return (
+    before.members.every((m) => active.has(m.id)) &&
+    before.rounds.every((r, i) => r.id === after.rounds[i].id)
+  );
+}
+
 export function parseAmount(text: string) {
   const s = text.normalize("NFKC").trim();
   if (!s) return 0;
@@ -70,13 +90,16 @@ export function billDestination(
   round: Round,
   entries: Allocation[],
   creating: boolean,
+  joinedDuringInput: ReadonlySet<string> = new Set(),
 ) {
   const newRound = creating || needsNewRound(round, entries);
   const active = new Set(round.people.map((p) => p.id));
-  const rows = entries.filter((line) =>
-    creating
-      ? line.paid || line.weight || line.fixed_yen
-      : newRound || active.has(line.member_id),
-  );
+  const rows = entries.filter((line) => {
+    // 入力中に合流した人は本人を選んだ場合だけ今回の明細に含める。
+    // 未選択のまま0円の行を残すと、次の会計からも外れてしまう。
+    if (creating || joinedDuringInput.has(line.member_id))
+      return line.paid || line.weight || line.fixed_yen;
+    return newRound || active.has(line.member_id);
+  });
   return { newRound, rows };
 }

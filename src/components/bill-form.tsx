@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { allocate, type RoundingMode } from "@/lib/calculation/allocation";
 import type { Unit } from "@/lib/calculation/types";
-import type { Bill, Round } from "@/lib/events";
+import type { Bill, EventDetails, Round } from "@/lib/events";
 import { billName, nextRoundName } from "@/lib/rounds";
 import {
   parseAmount,
@@ -141,11 +141,13 @@ type Split = ReturnType<typeof initialSplit>;
 export function BillForm({
   actions,
   event,
+  current,
   round: initialRound,
   bill,
   onClose,
+  onSaveError,
   stale,
-}: EditorProps & { round: Round; bill?: Bill }) {
+}: EditorProps & { current: EventDetails; round: Round; bill?: Bill }) {
   const id = useRef(bill?.id);
   const [title, setTitle] = useState(bill?.title ?? "");
   const [amount, setAmount] = useState(
@@ -158,24 +160,58 @@ export function BillForm({
   const [drafts, setDrafts] = useState<Record<string, Split>>({});
   const creating = selected === "new";
   const round = event.rounds.find((r) => r.id === selected) ?? initialRound;
+  const liveRound = current.rounds.find((r) => r.id === round.id) ?? round;
   const next = nextRoundName(event.rounds.length);
   // 通常は前回の選択を引き継ぐ。編集と過去の会への追加はその会の範囲で行う。
   const latest = round.id === initialRound.id;
-  const split =
-    drafts[selected] ??
+  // 次の会は今の会と同じ下書きを使い、立替者や割る人の選択を保つ。
+  const base =
+    drafts[round.id] ??
     initialSplit(
       !bill && latest ? event.members : round.people,
       event.me,
       round,
       bill,
     );
+  // 金額・立替・割り方は入力開始時のままにして、合流した人だけ未選択で追加する。
+  // 同名の参加者が増えると表示名が変わるため、照合にはIDを使う。
+  const extra =
+    current === event
+      ? []
+      : liveRound.people.filter(
+          (m) => !m.left_at && !event.members.some((old) => old.id === m.id),
+        );
+  const joinedIds = new Set(extra.map((m) => m.id));
+  const split =
+    current === event
+      ? base
+      : {
+          ...base,
+          lines: [
+            ...base.lines.map((line) => ({
+              ...line,
+              person:
+                current.allMembers.find((m) => m.id === line.person.id) ??
+                line.person,
+            })),
+            ...inputLines(
+              extra.filter(
+                (m) => !base.lines.some((l) => l.person.id === m.id),
+              ),
+              [],
+            ).map((line) => ({
+              ...line,
+              weight: base.method === "fixed" ? "0" : "1",
+            })),
+          ],
+        };
   const { lines, multiple, payer, choice, unit, mode, expanded, method } =
     split;
 
   function updateSplit(change: Partial<Split>) {
     setDrafts((prev) => ({
       ...prev,
-      [selected]: { ...(prev[selected] ?? split), ...change },
+      [round.id]: { ...split, ...change },
     }));
   }
   function setLines(lines: Line[]) {
@@ -225,9 +261,10 @@ export function BillForm({
     );
   }
   const { newRound, rows } = billDestination(
-    round,
+    liveRound,
     result?.entries ?? [],
     creating,
+    joinedIds,
   );
   const name = newRound ? roundTitle.trim() || next : round.name;
   const fallback = billName(
@@ -291,14 +328,14 @@ export function BillForm({
     };
     if (newRound) {
       await actions.addRoundWithExpense(
-        event,
+        current,
         name,
         rows.map((l) => l.member_id),
         draft,
       );
     } else {
       await actions.saveExpense(
-        event,
+        current,
         { ...draft, round_id: round.id },
         !!bill,
       );
@@ -312,6 +349,7 @@ export function BillForm({
       button={bill ? "変更を保存" : "会計を登録"}
       stale={stale}
       onClose={onClose}
+      onSaveError={onSaveError}
       disabled={!result || !!error}
       save={save}
       billOptions={
@@ -480,6 +518,15 @@ export function BillForm({
         )}
         <span>{people.length}人</span>
       </div>
+      {extra.length > 0 && (
+        <p className="join-note" role="status">
+          {extra.length === 1
+            ? extra[0].label + "さんが参加しました。"
+            : extra.length + "人が参加しました。"}
+          {extra.every((m) => !people.some((l) => l.person.id === m.id)) &&
+            "今回から含めるには名前をタップ。"}
+        </p>
+      )}
       <MemberChoices
         me={event.me}
         members={lines.map((l) => l.person)}

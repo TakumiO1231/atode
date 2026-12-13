@@ -27,7 +27,13 @@ const icons: Record<string, typeof ReceiptText> = {
   event_reopened: LockKeyholeOpen,
 };
 
-export function StatusForm({ event, onClose, stale, actions }: EditorProps) {
+export function StatusForm({
+  event,
+  onClose,
+  stale,
+  actions,
+  onSaveError,
+}: EditorProps) {
   const closing = !event.closed_at;
   const bills = event.rounds.flatMap((r) => r.expenses);
   const total = bills.reduce((sum, b) => sum + b.total_yen, 0);
@@ -37,6 +43,7 @@ export function StatusForm({ event, onClose, stale, actions }: EditorProps) {
         closing ? "イベントを終了しますか？" : "イベントを再開しますか？"
       }
       onClose={onClose}
+      onSaveError={onSaveError}
       stale={stale}
       button={closing ? "終了する" : "再開する"}
       save={() => actions.setEventClosed(event, closing)}

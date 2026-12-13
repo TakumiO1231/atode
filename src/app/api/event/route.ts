@@ -1,9 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
-import { readEventSnapshot } from "@/lib/supabase/event-snapshot";
+import { createLiveEventReader } from "@/lib/supabase/live-event";
 import { uuid } from "@/lib/uuid";
 
 export const preferredRegion = "hnd1";
+const readEventSnapshot = createLiveEventReader();
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
 const empty = (status: number) => new Response(null, { status, headers });

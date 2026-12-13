@@ -5,6 +5,7 @@ import {
   eventList,
   personalAmount,
   readSummaries,
+  summariesUnchanged,
   type EventSummary,
   type EventListOptions,
 } from "./event-list";
@@ -125,4 +126,33 @@ test("不正な金額や通信エラーを空の一覧と混同しない", async
       client(async () => Response.json({ message: "denied" }, { status: 403 })),
     ),
   ).rejects.toBeDefined();
+});
+
+test("一覧の再接続は各イベントの最新時刻だけで照合する", async () => {
+  const signal = new AbortController().signal;
+  const rows = examples.map((item) => ({
+    id: item.id,
+    closed_at: item.closed ? item.activity_at : null,
+    audit_logs: [{ created_at: item.activity_at }],
+  }));
+  let params: URLSearchParams | undefined;
+  const db = client(async (input, init) => {
+    params = new URL(new Request(input, init).url).searchParams;
+    return Response.json(rows);
+  });
+  expect(await summariesUnchanged(db, examples, signal)).toBe(true);
+  expect(params?.get("select")).toBe("id,closed_at,audit_logs(created_at)");
+  expect(params?.get("audit_logs.order")).toBe("created_at.desc");
+  expect(params?.get("audit_logs.limit")).toBe("1");
+  rows[1].audit_logs[0].created_at = "2026-12-13T16:00:01.000001Z";
+  expect(await summariesUnchanged(db, examples, signal)).toBe(false);
+  rows.pop();
+  expect(await summariesUnchanged(db, examples, signal)).toBe(false);
+  expect(
+    await summariesUnchanged(
+      client(async () => new Response(null, { status: 403 })),
+      examples,
+      signal,
+    ),
+  ).toBe(false);
 });

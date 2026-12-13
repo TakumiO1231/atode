@@ -12,6 +12,33 @@ export type EventListOptions = {
 
 // 作成日時は精度を落とさずそのまま次のリクエストに渡す。101件目は続きの有無の確認用。
 const batch = 100;
+
+// 通知がつながるまでの変更を確認する。集計と同じ最終操作時刻だけを照合する。
+export async function summariesUnchanged(
+  client: SupabaseClient<Database>,
+  items: EventSummary[],
+  signal: AbortSignal,
+) {
+  if (!items.length || items.length >= batch) return false;
+  const { data, error } = await client
+    .from("events")
+    .select("id,closed_at,audit_logs(created_at)")
+    .order("created_at", { referencedTable: "audit_logs", ascending: false })
+    .limit(1, { referencedTable: "audit_logs" })
+    .limit(items.length + 1)
+    .abortSignal(signal);
+  if (error || data.length !== items.length) return false;
+  const saved = new Map(items.map((item) => [item.id, item]));
+  return data.every((row) => {
+    const item = saved.get(row.id);
+    return (
+      item &&
+      item.closed === !!row.closed_at &&
+      item.activity_at === (row.closed_at ?? row.audit_logs[0]?.created_at)
+    );
+  });
+}
+
 export async function readSummaries(
   client: SupabaseClient<Database>,
   signal?: AbortSignal,
