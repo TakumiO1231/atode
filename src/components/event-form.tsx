@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, LoaderCircle, CalendarPlus } from "lucide-react";
+import { lineNickname } from "@/lib/line/client";
 import { createEvent, joinEvent, explain } from "@/lib/events";
 import { Mascots } from "./mascots";
 import { Problem } from "./shell";
@@ -18,6 +19,36 @@ export function EventForm({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const lock = useRef(false);
+  const nameField = useRef<HTMLInputElement>(null);
+  const touched = useRef(false);
+  const [nameState, setNameState] = useState<
+    "auto" | "offer" | "ask" | "filled" | "manual" | "failed"
+  >("auto");
+  const sample = !!invite && "tryJoin" in invite;
+  useEffect(() => {
+    if (sample || (nameState !== "auto" && nameState !== "ask")) return;
+    const controller = new AbortController();
+    const ask = nameState === "ask";
+    lineNickname(controller.signal, ask)
+      .catch(() => "")
+      .then((name) => {
+        const field = nameField.current;
+        if (
+          !controller.signal.aborted &&
+          field &&
+          !field.value &&
+          !touched.current &&
+          !lock.current
+        ) {
+          if (name === null) setNameState("offer");
+          else if (name) {
+            field.value = name;
+            setNameState("filled");
+          } else if (ask) setNameState("failed");
+        }
+      });
+    return () => controller.abort();
+  }, [sample, nameState]);
   const pending = useRef<{ title: string; name: string; id: string } | null>(
     null,
   );
@@ -92,6 +123,11 @@ export function EventForm({
       <label>
         ニックネーム
         <input
+          ref={nameField}
+          onChange={() => {
+            touched.current = true;
+            setNameState("manual");
+          }}
           name="name"
           type="text"
           placeholder="例）たくみ"
@@ -101,8 +137,28 @@ export function EventForm({
           disabled={saving}
           autoComplete="nickname"
         />
-        {!invite && <small>参加者に表示されます。</small>}
+        {nameState === "filled" ? (
+          <small role="status">
+            LINEの表示名を入力しました。参加者に見せる名前に変更できます。
+          </small>
+        ) : nameState === "failed" ? (
+          <small role="status">
+            表示名を取得できませんでした。ニックネームを入力してください。
+          </small>
+        ) : (
+          !invite && <small>参加者に表示されます。</small>
+        )}
       </label>
+      {(nameState === "offer" || nameState === "ask") && (
+        <button
+          className="text-action line-name"
+          type="button"
+          disabled={saving || nameState === "ask"}
+          onClick={() => setNameState("ask")}
+        >
+          {nameState === "ask" ? "表示名を確認中…" : "LINEの表示名を使う"}
+        </button>
+      )}
       {error && <Problem message={error} />}
       <button className="primary" disabled={saving}>
         {saving ? (

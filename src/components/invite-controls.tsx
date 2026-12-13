@@ -10,6 +10,8 @@ import {
   Share2,
 } from "lucide-react";
 import { changeInvite, type EventDetails } from "@/lib/events";
+import { invitationText, miniApp } from "@/lib/line/links";
+import { LineShare } from "./line-actions";
 import { LedgerSheet } from "./ledger-sheet";
 
 export function InviteActions({
@@ -62,6 +64,20 @@ export function InviteActions({
         <div className="invite-stopped" role="status">
           <Link2Off size={18} /> 新規参加を停止中
         </div>
+      )}
+      {!paused && !event.closed_at && (
+        <LineShare
+          label="LINEで招待"
+          disabled={disabled}
+          text={() =>
+            invitationText(
+              event.title,
+              event.invite_code,
+              location.origin,
+              miniApp,
+            )
+          }
+        />
       )}
       <div className="invite-actions">
         <button

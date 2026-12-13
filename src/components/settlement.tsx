@@ -10,6 +10,7 @@ import {
   CircleCheck,
   Copy,
 } from "lucide-react";
+import { LineShare } from "./line-actions";
 import type { TransferPlan } from "@/lib/calculation/transfers";
 
 type Person = { id: string; display_name: string; seat: number };
@@ -17,6 +18,7 @@ type Props = {
   title: string;
   closed?: boolean;
   showEveryone?: boolean;
+  allowLine?: boolean;
   me: string;
   people: Person[];
   settlement: TransferPlan & { net: Record<string, number> };
@@ -81,6 +83,7 @@ export function Settlement({
   settlement,
   closed,
   showEveryone = false,
+  allowLine = false,
 }: Props) {
   const [all, setAll] = useState(showEveryone);
   const { net, transfers, optimal } = settlement;
@@ -167,6 +170,9 @@ export function Settlement({
                   </li>
                 ))}
               </ul>
+              {allowLine && (
+                <LineShare label="LINEで精算結果を送る" text={() => copyText} />
+              )}
               <CopyPlan text={copyText} />
             </div>
           ) : !mine.length ? (

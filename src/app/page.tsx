@@ -1,3 +1,4 @@
+import { OpenInLine } from "@/components/line-actions";
 import { Header } from "@/components/shell";
 import Link from "next/link";
 import { Plus } from "lucide-react";
@@ -23,6 +24,7 @@ export default function Home() {
             イベントを作る
           </Link>
         </section>
+        <OpenInLine />
         <MyEvents />
       </main>
     </>

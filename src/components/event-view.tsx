@@ -508,6 +508,7 @@ export function EventBoard({
               <Settlement
                 key={event.version + "-" + event.me}
                 showEveryone={editor.kind === "all"}
+                allowLine={!!live}
                 title={live ? event.title : event.title + "（サンプル）"}
                 closed={!!event.closed_at}
                 settlement={event.settlement}

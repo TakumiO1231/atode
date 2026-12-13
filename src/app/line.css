@@ -1,0 +1,64 @@
+.line-share {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  background: #087b46;
+}
+.line-share:hover {
+  background: #056538;
+}
+.line-share:active {
+  transform: translateY(1px);
+}
+.line-open {
+  width: fit-content;
+  margin: 0 auto;
+}
+.event-form .line-name {
+  min-height: 44px;
+  color: #056538;
+  margin-top: -8px;
+}
+.ledger-sheet .line-share + .invite-actions,
+.ledger-sheet .line-notice + .invite-actions,
+.settlement .line-share + .copy-plan {
+  margin-top: 8px;
+}
+.ledger-sheet .line-share ~ .invite-actions .primary {
+  color: var(--ink);
+  background: var(--light);
+}
+.settlement .line-share {
+  margin-top: 14px;
+}
+.ledger-sheet .line-notice {
+  margin: 8px 0;
+}
+
+.privacy {
+  max-width: 640px;
+  padding-block: 32px 64px;
+}
+.privacy h1 {
+  margin-block: 28px 16px;
+  font-size: clamp(22px, 5vw, 28px);
+  font-weight: 750;
+}
+.privacy h2 {
+  font-size: 18px;
+  font-weight: 700;
+  margin-top: 24px;
+}
+.privacy p {
+  font-size: 15px;
+  line-height: 1.85;
+  margin: 8px 0 12px;
+}
