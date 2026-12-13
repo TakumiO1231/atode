@@ -85,9 +85,10 @@ export function sampleEvent(): Sample {
 }
 
 // 途中参加は最新の会の対象者だけに追加し、確定済みの会計はそのままにする。
-export function joinSample(event: Sample): Sample {
+export function joinSample(event: Sample, nickname?: string): Sample {
   if (event.closed_at || event.members.length >= 20) return event;
   const person = sampleMember(event.members.length + 1);
+  if (nickname?.trim()) person.display_name = nickname.trim();
   return {
     ...event,
     version: event.version + 1,
@@ -101,6 +102,30 @@ export function joinSample(event: Sample): Sample {
         : r,
     ),
   };
+}
+
+export function addSampleRound(
+  event: Sample,
+  name: string,
+  ids: string[],
+  bill?: Omit<DraftBill, "round_id">,
+): Sample {
+  const position = event.rounds.length + 1;
+  const round = {
+    id: "round-" + position,
+    position,
+    name,
+    round_members: ids.map((member_id) => ({ member_id })),
+    expenses: [],
+  };
+  const updated = {
+    ...event,
+    version: event.version + 1,
+    rounds: [...event.rounds, round],
+  };
+  return bill
+    ? saveSampleBill(updated, { ...bill, round_id: round.id })
+    : updated;
 }
 
 export function saveSampleBill(event: Sample, draft: DraftBill): Sample {

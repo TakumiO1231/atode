@@ -325,4 +325,26 @@ export async function setEventClosed(event: EventDetails, closed: boolean) {
   handleError(error);
 }
 
-export const eventActions = { saveExpense, setEventClosed, addRound, setGroups };
+export async function addRoundWithExpense(
+  event: EventDetails,
+  name: string,
+  ids: string[],
+  bill: Omit<DraftBill, "round_id">,
+) {
+  const { error } = await db().rpc("add_round_with_expense", {
+    p_event: event.id,
+    p_version: event.version,
+    p_name: name,
+    p_members: ids,
+    p_bill: bill,
+  });
+  handleError(error);
+}
+
+export const eventActions = {
+  saveExpense,
+  setEventClosed,
+  addRound,
+  addRoundWithExpense,
+  setGroups,
+};

@@ -31,6 +31,7 @@ import { Busy, Problem } from "./shell";
 import { EventHistory, StatusForm, BillDetails } from "./event-activity";
 import { RecoverySheet } from "./recovery";
 import { historyTime } from "@/lib/history";
+import { nextRoundName } from "@/lib/rounds";
 import { Settlement } from "./settlement";
 import { BillForm } from "./bill-form";
 import { RoundForm, GroupForm } from "./ledger-sheet";
@@ -141,7 +142,7 @@ function InviteButtons({ event }: { event: EventDetails }) {
       <p className="hint">
         {event.closed_at
           ? "参加済みの方はこのリンクで閲覧・復旧できます。再開すると新規参加もできるので、参加者だけに送ってください。"
-          : "リンクを知っている人が参加できます。参加者だけに送ってください。"}
+          : "このイベントの全会計を参加者同士で共有します。招待リンクは参加する人だけに送ってください。"}
       </p>
     </>
   );
@@ -307,8 +308,12 @@ export function EventBoard({
           >
             <Plus />
             会計を追加
-            {event.rounds.length > 1 && <span>（{latest.name}）</span>}
           </button>
+        )}
+        {canAdd && bills.length > 0 && (
+          <p className="round-hint">
+            {nextRoundName(event.rounds.length)}の会計もここから入力できます
+          </p>
         )}
         {editable && !canAdd && <p>会計の上限（50件）に達しました。</p>}
         {event.closed_at && (
@@ -434,7 +439,7 @@ export function EventBoard({
             onClick={() => setEditor({ kind: "round", event })}
           >
             <Plus />
-            次の会を追加
+            {nextRoundName(event.rounds.length)}のメンバーを先に決める
           </button>
         )}
       </section>

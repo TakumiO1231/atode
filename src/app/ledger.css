@@ -17,10 +17,10 @@
 .add-bill:hover {
   background: #fff;
 }
-.add-bill span {
-  margin-left: -8px;
-  max-width: 45%;
-  font-size: 14px;
+.event-info .round-hint {
+  margin-top: 10px;
+  font-size: 13px;
+  text-align: center;
 }
 .balances li,
 .bill-row,
@@ -241,6 +241,58 @@ body:has(.ledger-sheet[open]) {
   font-size: 16px;
   background: #fcfdfa;
   font-weight: 490;
+}
+.round-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  padding: 4px;
+  background: #f1f5f2;
+  border-radius: 14px;
+  gap: 5px;
+}
+.round-picker button,
+.round-picker .round-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  color: var(--accent);
+  font-size: 14px;
+  min-height: 44px;
+  font-weight: 680;
+  gap: 5px;
+  border-radius: 11px;
+  transition: background 0.15s;
+}
+.round-picker [aria-pressed="true"],
+.round-picker [data-selected="true"] {
+  background: white;
+  box-shadow: 0 1px 4px #1e453721;
+  color: var(--ink);
+}
+.round-picker .round-label select {
+  appearance: none;
+  background: transparent;
+  text-align: center;
+  text-overflow: ellipsis;
+  margin: 0;
+  padding: 6px 26px 6px 6px;
+  border: none;
+  font-weight: 680;
+  font-size: 16px;
+  cursor: pointer;
+}
+.round-picker .round-label svg {
+  position: absolute;
+  right: 7px;
+  pointer-events: none;
+}
+.attendance {
+  margin: 16px 0;
+}
+.attendance .hint {
+  margin: 3px 0 7px;
+  line-height: 1.6;
 }
 .ledger-sheet .total-input {
   font-size: 24px;

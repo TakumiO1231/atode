@@ -1,3 +1,7 @@
+.sample-invite {
+  max-width: 476px;
+  margin-inline: auto;
+}
 .trial {
   margin-bottom: 16px;
   padding: 12px 18px 15px;
@@ -15,6 +19,7 @@
   gap: 8px;
 }
 .trial h2 {
+  margin-right: auto;
   font-weight: 740;
   font-size: 16px;
 }
@@ -69,5 +74,21 @@
   }
   .trial select {
     padding: 0 6px;
+  }
+}
+
+@media (max-width: 360px) {
+  .trial-heading,
+  .trial-heading button {
+    gap: 4px;
+  }
+  .trial-heading h2 {
+    font-size: 14px;
+  }
+  .trial-heading button {
+    font-size: 12px;
+  }
+  .trial-heading button svg {
+    display: none;
   }
 }

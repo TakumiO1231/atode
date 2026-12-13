@@ -14,7 +14,9 @@ import { Problem } from "./shell";
 export function EventForm({
   invite,
 }: {
-  invite?: { title: string; code: string };
+  invite?: { title: string } & (
+    { code: string } | { tryJoin: (name: string) => void }
+  );
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -35,6 +37,10 @@ export function EventForm({
           ? "イベント名を入力してください。"
           : "あなたの名前を入力してください。",
       );
+      return;
+    }
+    if (invite && "tryJoin" in invite) {
+      invite.tryJoin(name);
       return;
     }
     lock.current = true;
@@ -63,7 +69,12 @@ export function EventForm({
       </div>
       <h1>{invite ? "イベントに参加" : "イベントを作る"}</h1>
       {invite ? (
-        <p className="invite-title">{invite.title}</p>
+        <>
+          <p className="invite-title">{invite.title}</p>
+          <p className="hint">
+            参加すると、このイベントの会計を最初から閲覧・編集できます。ほかのイベントは共有されません。
+          </p>
+        </>
       ) : (
         <label>
           イベント名
@@ -89,7 +100,11 @@ export function EventForm({
           disabled={saving}
           autoComplete="nickname"
         />
-        <small>参加者に表示される名前です。ニックネームでもOK。</small>
+        <small>
+          {invite
+            ? "ニックネームでOK。次の会計から割り勘に加わります。"
+            : "参加者に表示される名前です。ニックネームでもOK。"}
+        </small>
       </label>
       {error && <Problem message={error} />}
       <button className="primary" disabled={saving}>

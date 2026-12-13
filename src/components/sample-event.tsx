@@ -1,19 +1,33 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { RotateCcw, UserRoundPlus } from "lucide-react";
+import { RotateCcw, UserRoundPlus, MailOpen } from "lucide-react";
 import { type eventActions, eventDetails } from "@/lib/events";
 import {
   sampleEvent,
   joinSample,
   saveSampleBill,
+  addSampleRound,
   sampleGroups,
 } from "@/lib/sample-event";
 import { settleBills } from "@/lib/supabase/event-snapshot";
 import { EventBoard } from "./event-view";
+import { EventForm } from "./event-form";
 
-export function SampleEvent() {
-  const [data, setData] = useState(sampleEvent);
+export function SampleEvent({
+  startAtInvite = false,
+}: {
+  startAtInvite?: boolean;
+}) {
+  const [showInvite, setShowInvite] = useState(startAtInvite);
+  function initialEvent() {
+    const event = sampleEvent();
+    // 招待からの体験では、一次会の精算後に合流して二次会を入力できる。
+    return startAtInvite
+      ? { ...event, rounds: event.rounds.slice(0, 1) }
+      : event;
+  }
+  const [data, setData] = useState(initialEvent);
   const [me, setMe] = useState(data.members[1].id);
   const [notice, setNotice] = useState("");
   const settlement = useMemo(
@@ -33,19 +47,11 @@ export function SampleEvent() {
       setNotice("");
     },
     async addRound(_, name, ids) {
-      const position = data.rounds.length + 1;
-      const next = {
-        id: "round-" + position,
-        position,
-        name,
-        round_members: ids.map((member_id) => ({ member_id })),
-        expenses: [],
-      };
-      setData({
-        ...data,
-        version: data.version + 1,
-        rounds: [...data.rounds, next],
-      });
+      setData(addSampleRound(data, name, ids));
+      setNotice("");
+    },
+    async addRoundWithExpense(_, name, ids, bill) {
+      setData(addSampleRound(data, name, ids, bill));
       setNotice("");
     },
     async setGroups(_, groups) {
@@ -61,27 +67,56 @@ export function SampleEvent() {
     },
   };
   function reset() {
-    const fresh = sampleEvent();
+    const fresh = initialEvent();
+    setShowInvite(startAtInvite);
     setData(fresh);
     setMe(fresh.members[1].id);
     setNotice("");
   }
-  function join() {
-    const next = joinSample(data);
+  function join(name?: string) {
+    const next = joinSample(data, name);
+    if (name) {
+      setMe(next.members.at(-1)!.id);
+      setShowInvite(false);
+    }
     setData(next);
     setNotice(
-      next.members.at(-1)!.display_name +
-        "が" +
-        next.rounds.at(-1)!.name +
-        "に参加。次の会計から加わります。",
+      name
+        ? "参加しました。過去の会計の負担は0円です。"
+        : next.members.at(-1)!.display_name +
+            "が" +
+            next.rounds.at(-1)!.name +
+            "に参加。次の会計から加わります。",
     );
   }
 
+  if (showInvite) {
+    return (
+      <div className="sample-invite">
+        <div className="trial">
+          <div className="trial-heading">
+            <h2>招待された人の画面</h2>
+            <button type="button" onClick={() => setShowInvite(false)}>
+              戻る
+            </button>
+          </div>
+          <p>お試し用です。入力した名前は保存されません。</p>
+        </div>
+        <EventForm invite={{ title: data.title, tryJoin: join }} />
+      </div>
+    );
+  }
   return (
     <>
       <section aria-label="お試しモード" className="trial">
         <div className="trial-heading">
           <h2>お試しモード</h2>
+          {!data.closed_at && data.members.length < 20 && (
+            <button type="button" onClick={() => setShowInvite(true)}>
+              <MailOpen size={15} />
+              招待を試す
+            </button>
+          )}
           <button type="button" onClick={reset}>
             <RotateCcw size={15} />
             リセット
@@ -94,9 +129,13 @@ export function SampleEvent() {
               value={me}
               onChange={(e) => setMe(e.target.value)}
             >
-              {data.members.map((m) => (
+              {event.members.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.display_name}の画面
+                  {m.display_name}
+                  {event.members.some(
+                    (p) => m.id !== p.id && p.display_name === m.display_name,
+                  ) && "（" + m.seat + "）"}
+                  の画面
                 </option>
               ))}
             </select>
@@ -105,7 +144,7 @@ export function SampleEvent() {
             <button
               type="button"
               disabled={data.members.length >= 20}
-              onClick={join}
+              onClick={() => join()}
             >
               <UserRoundPlus size={17} />
               {data.members.length >= 20 ? "20人参加中" : "1人追加"}

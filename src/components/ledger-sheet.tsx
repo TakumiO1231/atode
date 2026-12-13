@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X, Check, LoaderCircle } from "lucide-react";
+import { continuingMembers, nextRoundName } from "@/lib/rounds";
 import { explain, type eventActions, type EventDetails } from "@/lib/events";
 
 export type EditorProps = {
@@ -117,60 +118,64 @@ export function LedgerSheet({
   );
 }
 
+export function MemberChoices({
+  members,
+  ids,
+  onChange,
+}: {
+  members: EventDetails["members"];
+  ids: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  return (
+    <div className="selection">
+      {members.map((m) => (
+        <label key={m.id}>
+          <input
+            type="checkbox"
+            checked={ids.includes(m.id)}
+            onChange={(e) =>
+              onChange(
+                e.target.checked
+                  ? [...ids, m.id]
+                  : ids.filter((id) => id !== m.id),
+              )
+            }
+          />
+          {m.label}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function RoundForm({ event, onClose, stale, actions }: EditorProps) {
-  const next = event.rounds.length + 1;
-  const latest = event.rounds.at(-1);
-  const [title, setTitle] = useState(
-    ["", "一次会", "二次会", "三次会", "四次会", "五次会"][next] ??
-      next + "次会",
-  );
-  const [ids, setIds] = useState(() =>
-    event.members
-      .filter((m) => latest?.people.some((p) => p.id === m.id))
-      .map((m) => m.id),
-  );
+  const defaultName = nextRoundName(event.rounds.length);
+  const [title, setTitle] = useState("");
+  const [ids, setIds] = useState(() => continuingMembers(event));
   return (
     <LedgerSheet
-      heading="次の会を追加"
+      heading={defaultName + "のメンバー"}
       button="このメンバーで追加"
       onClose={onClose}
       stale={stale}
-      disabled={!title.trim() || !ids.length}
-      save={() => actions.addRound(event, title.trim(), ids)}
+      disabled={!ids.length}
+      save={() => actions.addRound(event, title.trim() || defaultName, ids)}
     >
+      <p className="hint">
+        会計はあとで入力できます。帰った人のチェックを外してください。
+      </p>
+      <div className="field">参加者（{ids.length}人）</div>
+      <MemberChoices members={event.members} ids={ids} onChange={setIds} />
       <label className="field">
-        会の名前
+        会の名前（任意）
         <input
           value={title}
-          required
+          placeholder={defaultName}
           maxLength={40}
           onChange={(e) => setTitle(e.target.value)}
         />
       </label>
-      <div className="field">
-        参加者（{ids.length}人）
-        <p className="hint">
-          前の会から引き継いでいます。今回参加する人を選んでください。
-        </p>
-      </div>
-      <div className="selection">
-        {event.members.map((m) => (
-          <label key={m.id}>
-            <input
-              type="checkbox"
-              checked={ids.includes(m.id)}
-              onChange={(e) =>
-                setIds(
-                  e.target.checked
-                    ? [...ids, m.id]
-                    : ids.filter((id) => id !== m.id),
-                )
-              }
-            />
-            {m.label}
-          </label>
-        ))}
-      </div>
     </LedgerSheet>
   );
 }

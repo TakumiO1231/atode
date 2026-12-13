@@ -386,6 +386,16 @@ export type Database = {
         }
         Returns: string
       }
+      add_round_with_expense: {
+        Args: {
+          p_bill: Json
+          p_event: string
+          p_members: string[]
+          p_name: string
+          p_version: number
+        }
+        Returns: string
+      }
       create_event: {
         Args: { p_id: string; p_name: string; p_title: string }
         Returns: string
